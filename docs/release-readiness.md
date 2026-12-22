@@ -1,0 +1,112 @@
+# pyrattl 0.1.0 release audit
+
+**Hold publication.** At the reviewed main snapshot
+`d1f147375f307a00e01d564eb4c4ea13059c56a5`, [project metadata](../pyproject.toml)
+declares 0.0.1 and the [changelog](../CHANGELOG.md) has no 0.1.0 entry.
+This is a preparation record for [#17](https://github.com/QuicqDev/PyRattle/issues/17).
+No candidate SHA, approved release run, live Rattle result or PyPI verification
+is recorded here. Keep the issue open until the post-publication checks pass.
+
+## Draft release notes
+
+PyRattle 0.1.0 adds binary I/O with `run_bytes`, working directory and
+environment controls, reusable [Program](program.md) configurations and
+[tool discovery](toolchain.md). [Project](project.md) supports targeted
+Bazel builds, native tests and incremental trials. The package also adds
+compiler diagnostics, source contract inspection, typed JSON adapters and
+proof reporting. Python 3.10+ is required. The MIT-licensed wheel has no
+third-party runtime dependencies.
+
+When upgrading from 0.0.1, keep using `run` and `run_json` for text and
+single-document exchanges. Check [JSON input rules](json.md), especially
+non-finite floats, and use binary I/O for non-UTF-8 data. Set timeouts and
+handle nonzero exits. Each call still launches a fresh process. Supply
+trusted executables and workspaces separately. They run with your permissions.
+No compiler or proved binary ships in the wheel. Unproved compilation needs
+explicit opt-in. A successful build can still yield an indeterminate
+[proof report](proof.md) because the pinned toolchain lacks independent
+verdict evidence.
+
+## Before approval
+
+Review the [support evidence](support.md), [migration examples](compatibility.md),
+[worker experiment](workers.md), [performance findings](performance.md),
+[redistribution assessment](redistribution.md) and [recovery drill](recovery.md).
+Record maintainer decisions separately. Proposed policies remain unconfirmed.
+
+- [ ] Record the final reviewed main SHA and clean checkout status. Match
+  0.1.0 in project metadata, changelog and workflow input. Update checkout-only
+  guidance and check rendered README, examples, license, repository and issue
+  links. Reconcile these notes with the final diff and migration risks.
+- [ ] Record API, security and packaging reviews, including failure cases,
+  proof semantics and executable trust. Review build inputs, dependency hashes,
+  action SHA pins and least privilege. Attach green [CI](../.github/workflows/ci.yml)
+  run links, platform, test counts and skips for Ubuntu 24.04 Python
+  3.10, 3.11, 3.12, 3.13, 3.14 and 3.15. Check which tests actually ran.
+- [ ] Obtain [trusted integration](trusted-integration.md) evidence for
+  [anthropics/rattle at 3237c1496bb7566637d2bacf51c67d8c984d4e56](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md).
+  Record x86-64 Linux AVX2 host details, approved source SHA, wheel and
+  `//tests/programs/cat` digests, and required text and JSON outcomes.
+  Stand-ins and skipped runs leave this gate open.
+
+## Inspect the exact distributions
+
+Use a clean reviewed checkout and a fresh directory containing just the
+two artifacts from the same [publish workflow](../.github/workflows/publish.yml)
+build. The build uses Python 3.12 and hashed build requirements. A local
+rehearsal can use `python -m build --no-isolation` with those tools already
+installed. From the repository root on Linux, with artifacts in `dist/`:
+
+```sh
+set -eu
+wheel=dist/pyrattl-0.1.0-py3-none-any.whl
+sdist=dist/pyrattl-0.1.0.tar.gz
+sha256sum "$wheel" "$sdist"
+tar -tzf "$sdist"
+python -I scripts/check_release_readiness.py "$wheel"
+work=$(mktemp -d)
+python -m venv "$work/test"
+py="$work/test/bin/python"
+"$py" -I -m pip install --no-index --no-deps "$wheel"
+"$py" -I -m pip check
+"$py" -I -m unittest discover -s tests -v
+"$py" -I scripts/check_install.py --checkout
+```
+
+Compare both hashes with the build summary. Review the sdist listing and
+contents for the expected source, README, MIT LICENSE and build configuration,
+and exclude secrets, caches and binaries. Run the [quickstart](../README.md#quickstart)
+and relevant examples against the installed wheel.
+
+The offline checker reads the wheel without importing it. It requires the
+pinned builder's metadata format, URLs, Python floor, no runtime requirements,
+pure Python tag, matching README, package sources, typing marker and license,
+and complete SHA-256 RECORD entries. For the CLI layout it also checks
+the six files under `pyrattl/_template` against `templates/starter`. It rejects extra or duplicate files
+and limits compressed and expanded sizes to 16 MiB each. Review policy
+changes when changing the builder or adding package data. For a **0.0.1
+rehearsal only**, pass `--version 0.0.1` with that wheel. The checker takes
+a final or rc version independently of project metadata. It cannot establish
+provenance, validate the sdist or confirm live links.
+
+## Publication and follow-up
+
+- [ ] Confirm 0.1.0 is unused and verify the protected `pypi` environment,
+  required reviewers, main branch restriction and PyPI trusted publisher
+  binding for QuicqDev/PyRattle, `publish.yml` and `pypi`. Record evidence.
+  Only the publish job should receive OIDC write access.
+- [ ] An authorized maintainer must use the approved workflow on main.
+  A dry run defaults to publication disabled. A new dispatch rebuilds both
+  artifacts. Before approving publication, inspect the actual pending run's
+  artifact ID and repeat checks on those bytes. Retain the run URL, SHA,
+  approvals, distributions and hashes before the three-day artifact expiry.
+- [ ] After publication compare both PyPI file hashes and verify attestations
+  against the approved workflow and commit. Retain provenance. In a new
+  environment install `python -m pip install --no-cache-dir --index-url https://pypi.org/simple pyrattl==0.1.0`.
+  Confirm version and import path with `python -I scripts/check_install.py --checkout`,
+  run the quickstart, check public links and publish final notes with limitations.
+- [ ] Triage incorrect proof claims, security, data loss, install failures and
+  regressions first. Request redacted reproductions and follow the
+  [security policy](../SECURITY.md). Document impact and mitigation, assess
+  yanking and ship any fix under a new version with regression coverage.
+  Recovery drills and handoff belong to [#36](https://github.com/QuicqDev/PyRattle/issues/36).
