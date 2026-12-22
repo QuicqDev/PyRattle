@@ -1,0 +1,75 @@
+name: Open a PyRattle bot PR
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full commit SHA pushed to proposal/<sha> in PyRattle
+        required: true
+        type: string
+      title:
+        description: Commit subject and PR title
+        required: true
+        type: string
+      body:
+        description: Summary, verification and issue references
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: bot-pr-${{ inputs.sha }}
+  cancel-in-progress: false
+
+jobs:
+  propose:
+    if: github.repository == 'QuicqDev/PyRattle' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    steps:
+      - name: Request a short-lived PyRattle installation token
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.PYRATTLE_BOT_CLIENT_ID }}
+          owner: QuicqDev
+          repositories: PyRattle
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Create a new bot commit and open the PR as the app
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          BOT_SLUG: ${{ steps.app.outputs.app-slug }}
+        with:
+          github-token: ${{ steps.app.outputs.token }}
+          script: |
+            const {sha, title, body} = context.payload.inputs
+            if (!/^[0-9a-f]{40}$/.test(sha) || !title.trim() || /[\r\n]/.test(title)) {
+              throw new Error('Supply a full SHA and a single-line title')
+            }
+            const repo = context.repo
+            const {git, pulls, users} = github.rest
+            const ref = async name => (await git.getRef({...repo, ref: 'heads/' + name})).data.object.sha
+            if (await ref('proposal/' + sha) !== sha) throw new Error('Proposal SHA mismatch')
+            const base = await ref('main')
+            const source = (await git.getCommit({...repo, commit_sha: sha})).data
+            if (source.parents.length !== 1 || source.parents[0].sha !== base) {
+              throw new Error('Submit one commit directly on current main')
+            }
+            const login = process.env.BOT_SLUG + '[bot]'
+            const {data: bot} = await users.getByUsername({username: login})
+            if (bot.type !== 'Bot' || bot.login !== login) throw new Error('Unexpected bot identity')
+            const author = {name: login, email: bot.id + '+' + login + '@users.noreply.github.com'}
+            const head = 'bot/' + sha
+            const {data: commit} = await git.createCommit({
+              ...repo, message: title, tree: source.tree.sha, parents: [base], author, committer: author
+            })
+            await git.createRef({...repo, ref: 'refs/heads/' + head, sha: commit.sha})
+            const {data: pr} = await pulls.create({...repo, base: 'main', head, title, body})
+            if (pr.user.id !== bot.id || pr.head.sha !== commit.sha) {
+              throw new Error('Verify the PR author and head manually: ' + pr.html_url)
+            }
+            core.notice(pr.html_url)
