@@ -1,0 +1,67 @@
+# PyRattle bot pull requests
+
+Use this opt-in path for new automated changes to QuicqDev/PyRattle.
+GitHub records the app as the PR author, allowing an eligible human
+maintainer to submit a formal review under their personal account.
+Existing PRs retain their original authors. Repository review rules still apply.
+
+## One-time owner setup
+
+1. [Register a private GitHub App](https://github.com/organizations/QuicqDev/settings/apps/new)
+   owned by QuicqDev, dedicated to PyRattle. Use the repository URL as the
+   homepage. Disable webhooks. Grant repository **Contents** and **Pull requests**
+   read and write, plus mandatory metadata read. Leave organization permissions
+   empty. Do not grant workflow access or ruleset bypass.
+2. Install the app using **Only select repositories** and select **PyRattle**
+   alone. Never reuse this app for another installation.
+3. After the workflow lands on main, create exactly one [workload federation policy](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/creating-a-workload-federation-policy-for-a-github-app)
+   under the app's Credentials settings. Select GitHub Actions, repository
+   QuicqDev/PyRattle, workflow file `.github/workflows/bot-pr.yml`, branch
+   `main`, and only the `workflow_dispatch` event. Restrict the actor claim
+   to the authorized dispatcher (for this setup, `ASH1998`).
+4. Save the app's **Client ID** as the repository Actions variable
+   [PYRATTLE_BOT_CLIENT_ID](https://github.com/QuicqDev/PyRattle/settings/variables/actions).
+   No private key, server credential, global Git setting or default token
+   permission change is needed. If federation is unavailable, leave the bot
+   disabled.
+
+## Submit a change
+
+Start with a single reviewed commit directly on the latest main. Use the
+PyRattle checkout with origin pointing to QuicqDev/PyRattle. Do not use this
+path for workflow changes. Review all submitted content before pushing.
+The proposal branch is public and retains the original commit attribution.
+
+```sh
+sha=$(git rev-parse HEAD)
+git push origin "HEAD:refs/heads/proposal/$sha"
+gh workflow run bot-pr.yml --repo QuicqDev/PyRattle --ref main \
+  -f sha="$sha" -f title="Describe the change" \
+  -f body="Summarize the change, tests and issue references."
+```
+
+The workflow never checks out or executes the proposal. It copies the exact
+tree into a new commit on a new `bot/<sha>` branch and opens the PR with
+an installation token limited to PyRattle. It cannot update an existing
+branch through this workflow. A duplicate branch stops the run. If PR
+creation fails after branch creation, inspect that branch and the run log
+before retrying with a fresh proposal. Do not force-push or reopen under a
+personal account.
+
+## Verify a submission
+
+Open the [workflow run](https://github.com/QuicqDev/PyRattle/actions/workflows/bot-pr.yml)
+and follow the PR link in its notices. Check these identities separately.
+
+- The workflow actor is the human who dispatched the run.
+- The PR author and the author and committer of the new commit should all
+  be `quicqdev-pyrattle-bot[bot]`. The proposal commit keeps its original author.
+
+Confirm that the PR targets `main` and contains only the intended changes.
+An eligible maintainer can then open **Files changed** and select **Review
+changes** from their personal account. Check the diff and required checks
+before approving.
+
+## Disable access
+
+To disable access, remove the app's federation policy and uninstall the app.
