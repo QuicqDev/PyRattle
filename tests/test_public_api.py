@@ -38,8 +38,11 @@ print(child.stdout, end="")
         result = subprocess.run(
             [sys.executable, "-c", caller],
             env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
-            input="private", text=True,
-            capture_output=True, check=True, timeout=5,
+            input="private",
+            text=True,
+            capture_output=True,
+            check=True,
+            timeout=5,
         )
         self.assertEqual(result.stdout, "''\n")
 
@@ -78,7 +81,9 @@ print(json.dumps([sys.stdin.read(), sys.argv[1:]]))
         self.assertEqual(received, args)
 
     def test_multiline_response_without_final_newline(self):
-        result = run_json(sys.executable, None, "-c", r"print('[\ntrue, null\n]', end='')")
+        result = run_json(
+            sys.executable, None, "-c", r"print('[\ntrue, null\n]', end='')"
+        )
         self.assertEqual(result, [True, None])
 
     def test_invalid_payload_fails_before_launch(self):
@@ -95,12 +100,16 @@ print(json.dumps([sys.stdin.read(), sys.argv[1:]]))
 
     def test_nonzero_exit_takes_precedence_over_invalid_json(self):
         with self.assertRaises(subprocess.CalledProcessError) as caught:
-            run_json(sys.executable, {}, "-c", "import sys; print('oops'); sys.exit('bad')")
+            run_json(
+                sys.executable, {}, "-c", "import sys; print('oops'); sys.exit('bad')"
+            )
         self.assertEqual(caught.exception.returncode, 1)
         self.assertEqual(caught.exception.stdout, "oops\n")
         self.assertEqual(caught.exception.stderr, "bad\n")
 
     def test_timeout_propagates(self):
         with self.assertRaises(subprocess.TimeoutExpired) as caught:
-            run_json(sys.executable, {}, "-c", "import time; time.sleep(10)", timeout=0.1)
+            run_json(
+                sys.executable, {}, "-c", "import time; time.sleep(10)", timeout=0.1
+            )
         self.assertEqual(caught.exception.timeout, 0.1)
