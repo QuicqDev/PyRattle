@@ -7,6 +7,8 @@ name = "pyrattl"
 version = "0.0.1"
 description = "Run compiled Rattle programs from Python using text or JSON over standard I/O"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 keywords = ["rattle", "subprocess", "json", "interop"]
 
