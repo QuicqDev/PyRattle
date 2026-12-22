@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
@@ -12,11 +13,35 @@ from ._assumptions import AssumptionEvidence, BinaryOutputs, Build, collect
 from .compiler_diagnostics import Diagnostic, parse_diagnostics
 from .project import CommandResult, validate_target
 
-__all__ = ["ProofReport", "proof_report"]
+__all__ = ["BinaryOutputs", "Build", "ProofProvenance", "ProofReport", "proof_report"]
 
 Mode = Literal["proved", "unproved"]
 Verdict = Literal["verified", "failed", "skipped", "indeterminate"]
 Freshness = Literal["unbound", "stale", "fresh"]
+
+
+@dataclass(frozen=True)
+class ProofProvenance:
+    """Expected configuration and independent lookup by target and invocation."""
+
+    bin_root: Path
+    inputs_digest: str
+    configuration_digest: str
+    lookup: Callable[[str, str], BinaryOutputs | None]
+    upstream_revision: str | None = None
+    tool_versions: tuple[tuple[str, str], ...] = ()
+    actual_mode: Mode | None = None
+
+
+def _validate_modes(requested: Mode, actual: Mode | None, allow_unproved: bool) -> None:
+    if requested not in ("proved", "unproved") or actual not in (
+        None,
+        "proved",
+        "unproved",
+    ):
+        raise ValueError("Unknown proof mode")
+    if requested == "unproved" and allow_unproved is not True:
+        raise ValueError("Requesting unproved builds requires allow_unproved=True")
 
 
 @dataclass(frozen=True)
@@ -64,7 +89,12 @@ def _digest(path: Path) -> str | None:
     if not path.is_absolute() or ".." in path.parts:
         return None
     try:
-        if not S_ISREG(path.lstat().st_mode):
+        info = path.lstat()
+        if (
+            not S_ISREG(info.st_mode)
+            or info.st_nlink != 1
+            or path.resolve(strict=True) != path
+        ):
             return None
         digest = sha256()
         with path.open("rb") as stream:
@@ -100,6 +130,10 @@ def _bind(
         or len(outputs) != len(expected)
         or set(outputs) != expected
         or digests.get(executable) != executable_sha256
+        or (
+            record.executable_sha256 is not None
+            and record.executable_sha256 != executable_sha256
+        )
     ):
         return "stale", None
 
@@ -140,21 +174,14 @@ def proof_report(
     validate_target(target)
     if not invocation.strip():
         raise ValueError("Expected a nonempty invocation ID")
-    if requested_mode not in ("proved", "unproved") or actual_mode not in (
-        None,
-        "proved",
-        "unproved",
-    ):
-        raise ValueError("Unknown proof mode")
-    if requested_mode == "unproved" and allow_unproved is not True:
-        raise ValueError("Requesting unproved builds requires allow_unproved=True")
+    _validate_modes(requested_mode, actual_mode, allow_unproved)
 
     diagnostics = list(build_diagnostics)
     if actual_mode is None:
         diagnostics.append("Actual build mode unavailable")
     elif actual_mode != requested_mode:
         diagnostics.append("Actual build mode differs from requested mode")
-    if actual_mode == "unproved" and not allow_unproved:
+    if actual_mode == "unproved" and allow_unproved is not True:
         diagnostics.append("Unproved build observed without opt-in")
 
     digests: dict[Path, str] = {}
@@ -180,6 +207,8 @@ def proof_report(
                 diagnostics.append(f"Artifact identity unavailable for {path}")
             else:
                 digests[path] = digest
+        if executable_sha256 is None and binary_outputs is not None:
+            executable_sha256 = binary_outputs.executable_sha256
         if (
             verdict != "skipped"
             and bin_root is not None

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import stat
@@ -10,7 +11,7 @@ import subprocess
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Literal, TypeVar
 
 from . import Program
 from ._artifacts import _build_executable
@@ -20,6 +21,7 @@ from .project import CommandResult, Project
 __all__ = ["CompileError", "CompileResult", "compile_binary"]
 
 _Path = str | os.PathLike[str]
+_DigestPath = TypeVar("_DigestPath", bound=_Path)
 
 
 @dataclass(frozen=True)
@@ -122,6 +124,27 @@ def _check_executable(path: Path) -> None:
             raise ValueError("ELF entry point is outside executable file data")
 
 
+def _check_digests(
+    project: Project, inputs: list[Path], expected: Mapping[_DigestPath, str]
+) -> None:
+    allowed = set(inputs)
+    if project.rattle is not None:
+        allowed.add(project.rattle)
+    for value, digest in expected.items():
+        path = project.root / value
+        if path not in allowed:
+            raise ValueError(f"Unexpected compiler input: {path}")
+        if not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ValueError(f"Expected a lowercase SHA-256 digest for {path}")
+        _check_file(path)
+        checksum = hashlib.sha256()
+        with path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                checksum.update(chunk)
+        if checksum.hexdigest() != digest:
+            raise ValueError(f"SHA-256 mismatch: {path}")
+
+
 def compile_binary(
     project: Project,
     source: _Path,
@@ -131,11 +154,13 @@ def compile_binary(
     libraries: Mapping[str, _Path],
     dependencies: Sequence[str],
     allow_unproved: bool = False,
+    expected_sha256: Mapping[_DigestPath, str] | None = None,
 ) -> CompileResult:
     """Build one .rt root with explicit direct dependencies and prepared .rti files.
 
     Relative paths use the project root. Only allow_unproved=True permits a
-    build. CompileError.command retains both byte streams after a completed run.
+    build. expected_sha256 checks the listed tool, source or library paths
+    before launch. CompileError.command retains both byte streams after a completed run.
     """
     if allow_unproved is not True:
         raise ValueError("Standalone builds skip all proofs. Set allow_unproved=True")
@@ -171,6 +196,9 @@ def compile_binary(
             inputs.append(companion)
         crates.append(f"{name}={interface}")
     crates.append(f"{crate_name}={main},{','.join(direct)}")
+
+    if expected_sha256 is not None:
+        _check_digests(project, inputs, expected_sha256)
 
     target = project.root / output
     # Resolve the parent only. A dangling destination symlink is occupied.

@@ -53,6 +53,7 @@ class BinaryOutputs:
     executable: Path
     sidecar: Path | None
     sidecar_sha256: str | None
+    executable_sha256: str | None = None
 
 
 @dataclass(frozen=True)
@@ -81,7 +82,12 @@ def collect(build: Build, outputs: BinaryOutputs | None) -> AssumptionEvidence:
         return AssumptionEvidence(build, source, "unbound")
 
     try:
-        if not S_ISREG(source.lstat().st_mode):
+        info = source.lstat()
+        if (
+            not S_ISREG(info.st_mode)
+            or info.st_nlink != 1
+            or source.resolve(strict=True) != source
+        ):
             return AssumptionEvidence(build, source, "unreadable")
         data = source.read_bytes()
     except FileNotFoundError:

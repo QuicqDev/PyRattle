@@ -1,4 +1,6 @@
+import argparse
 import json
+import os
 import subprocess
 import sys
 import unittest
@@ -53,25 +55,71 @@ class AdapterTests(unittest.TestCase):
             call("x")
 
 
+def trusted_program(path: Path) -> Program:
+    if not path.is_absolute() or not path.is_file() or not os.access(path, os.X_OK):
+        raise ValueError(f"expected an absolute path to an executable file: {path}")
+    return Program(path, timeout=5, stdout_limit=32, stderr_limit=1024)
+
+
 class ByteCountTests(unittest.TestCase):
+    program = REFERENCE
+
+    def test_binary_path_required(self) -> None:
+        for path in (Path("byte_count"), PROTOCOL, PROTOCOL / "missing-binary"):
+            with (
+                self.subTest(path=path),
+                self.assertRaisesRegex(ValueError, "executable"),
+            ):
+                trusted_program(path)
+
+    def check_exchange(self, request: bytes, stdout: bytes, status: int = 0) -> None:
+        reply = self.program.run_bytes(input=request, check=False)
+        self.assertEqual(reply.returncode, status, reply.stderr)
+        self.assertEqual(reply.stdout, stdout)
+        self.assertEqual(reply.stderr, b"")
+        if self.program is not REFERENCE:
+            expected = REFERENCE.run_bytes(input=request, check=False)
+            self.assertEqual(reply.returncode, expected.returncode)
+            self.assertEqual(reply.stdout, expected.stdout)
+            self.assertEqual(reply.stderr, expected.stderr)
+
     def test_shared_vectors(self) -> None:
-        count = byte_count_v1(REFERENCE)
+        count = byte_count_v1(self.program)
+        reference = byte_count_v1(REFERENCE)
         cases = json.loads((PROTOCOL / "fixtures.json").read_text(encoding="utf-8"))
-        errors = {"too_large": b'[1, "error", "too_large"]\n'}
+        self.assertTrue(cases)
         for case in cases:
             with self.subTest(name=case["name"]):
+                # Preserve original framing, including invalid requests that
+                # cannot be represented by a typed argument.
+                request = case["stdin"].encode("utf-8")
+                self.check_exchange(
+                    request, case["stdout"].encode("ascii"), case["exit"]
+                )
                 version, status, value = json.loads(case["stdout"])
                 self.assertEqual(version, 1)
                 if status == "ok":
-                    _, text = json.loads(case["stdin"])
+                    _, text = json.loads(request)
                     result: int = count(text)
                     self.assertEqual(result, value)
+                    if self.program is not REFERENCE:
+                        self.assertEqual(result, reference(text))
                 else:
                     self.assertEqual(status, "error")
-                    errors[value] = case["stdout"].encode("ascii")
+                    self.assertIn(value, ("invalid_request", "too_large"))
 
-        # Invalid wire frames cannot be sent through the typed call.
-        for code, frame in errors.items():
+    def test_invalid_wire_requests(self) -> None:
+        for request, code in (
+            (b"\xff\n", "invalid_request"),
+            (b"x" * 4097, "too_large"),
+        ):
+            with self.subTest(code=code):
+                self.check_exchange(request, f'[1, "error", "{code}"]\n'.encode())
+
+    def test_protocol_errors(self) -> None:
+        count = byte_count_v1(REFERENCE)
+        for code in ("invalid_request", "too_large"):
+            frame = f'[1, "error", "{code}"]\n'.encode()
             with (
                 self.subTest(code=code),
                 patch.object(
@@ -84,8 +132,8 @@ class ByteCountTests(unittest.TestCase):
                 count("x")
 
     def test_invalid_arguments_do_not_launch(self) -> None:
-        count = byte_count_v1(REFERENCE)
-        with patch.object(REFERENCE, "run_bytes") as run:
+        count = byte_count_v1(self.program)
+        with patch.object(self.program, "run_bytes") as run:
             for value in (None, 1, True, b"text", ["x"]):
                 with (
                     self.subTest(value=value),
@@ -98,7 +146,7 @@ class ByteCountTests(unittest.TestCase):
             run.assert_not_called()
 
     def test_serialized_limit(self) -> None:
-        count = byte_count_v1(REFERENCE)
+        count = byte_count_v1(self.program)
         text = "x" * (4096 - len('[1, ""]') - 1)
         self.assertEqual(count(text), len(text))
         with self.assertRaisesRegex(ValueError, "4096"):
@@ -166,4 +214,18 @@ class ByteCountTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    if any(arg.split("=")[0] == "--binary" for arg in sys.argv[1:]):
+        parser = argparse.ArgumentParser(allow_abbrev=False)
+        parser.add_argument("--binary", type=Path, action="append", required=True)
+        args = parser.parse_args()
+        if len(args.binary) != 1:
+            parser.error("specify --binary exactly once")
+        try:
+            ByteCountTests.program = trusted_program(args.binary[0])
+        except ValueError as error:
+            parser.error(str(error))
+        result = unittest.main(argv=[sys.argv[0]], verbosity=2, exit=False).result
+        if not result.testsRun or result.skipped or not result.wasSuccessful():
+            sys.exit(1)
+    else:
+        unittest.main()

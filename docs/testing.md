@@ -10,30 +10,52 @@ BUILD file or checking the rule kind.
 from pathlib import Path
 
 from pyrattl.project import Project
-from pyrattl.testing import test
 
 project = Project(Path("/work/my-module"), bazel=Path("/opt/bin/bazel"))
-result = test(project, "//pkg:checks")
+result = project.test("//pkg:checks")
 print(result.target, result.status, result.total_runs, result.cached_runs)
-if result.status != "passed":
+if result.status not in ("passed", "cached"):
     print(result.overall_status, result.command.returncode)
     print(result.command.stdout, result.command.stderr)
 ```
 
-Each call runs `bazel test` with a private, temporary JSON Build Event
-Protocol file. The returned `TestResult` retains the command arguments,
-working directory, exit code and both byte streams after the file is removed.
-Configuration, launch and process timeout exceptions propagate.
+Each call runs `bazel test` with a fresh `--invocation_id` and a private JSON
+Build Event Protocol (BEP) file. The equivalent function is
+`pyrattl.testing.test(project, target)`. After cleanup, `result.events` retains
+the original file bytes, including malformed data. It is empty if the file
+was empty, missing or unreadable. `result.command` retains the arguments,
+workspace, exit code, stdout and stderr. Configuration, launch and process
+timeout exceptions propagate.
 
-- `passed` requires exit zero and a complete stream with one matching
-  `PASSED` test summary reporting at least one run and zero cache hits.
+The parser checks the [Bazel 9.3.1 event schema][bep] for a matching
+`test` start UUID (`result.invocation`), announced events, a finish matching
+the process exit code and a final `lastMessage`. Build tool logs can follow
+the finish. The requested label must have one non-aspect completion.
+Summaries must match its configuration ID (`result.configuration`) and
+agree on the outcome.
+
+When individual attempts are present, `result.attempt_cache_hits` counts
+each attempt with `cachedLocally` or `executionInfo.cachedRemotely` once.
+The count must agree with `totalNumCached`. Omitted protobuf flags default
+to false and an omitted summary count defaults to zero. Missing attempts
+leave the independent count unavailable (`None`).
+A target summary alone can establish
+`FAILED_TO_BUILD` when Bazel omits the test summary.
+
+- `passed` requires `PASSED`, exit zero and at least one run.
+  If individual test results appear, their count must match and every
+  attempt must also be `PASSED`.
   `cached` means some or all of those runs came from cache. Counts describe
   Bazel attempts across shards and runs, not individual Rattle functions.
-- `failed`, `timeout` and `flaky` reflect the target's test summary.
-  `build_failed` requires explicit `FAILED_TO_BUILD` evidence.
-- `missing` means no report or no matching summary. `indeterminate` covers
-  malformed or conflicting evidence, unsupported statuses, and a reported
-  pass with a nonzero exit code. Inspect the command diagnostics in either case.
+- `failed` and `timeout` require `FAILED` and `TIMEOUT` respectively with exit
+  code 3. `flaky` requires `FLAKY` with exit zero. Each requires at least one run.
+- `build_failed` requires explicit `FAILED_TO_BUILD` with exit code 1.
+- `missing` means no report, an empty report or a complete stream without
+  a matching summary. `indeterminate` covers unreadable reports, malformed,
+  incomplete or conflicting evidence, and unsupported outcomes. Inspect the
+  command diagnostics and raw events in either case.
 
 No outcome establishes whether proofs ran or succeeded. This API has been
 tested with simulated Bazel output. Live toolchain validation is pending.
+
+[bep]: https://github.com/bazelbuild/bazel/blob/9.3.1/src/main/java/com/google/devtools/build/lib/buildeventstream/proto/build_event_stream.proto

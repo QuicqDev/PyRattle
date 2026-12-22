@@ -49,5 +49,33 @@ receives the original argument and an untrusted decoded object. Check the
 protocol version, response structure and values before returning a result.
 The adapter infers no wire format from Python or Rattle signatures.
 
-Run the independent adapter tests with
-`python -m unittest discover -s tests -p test_adapter.py -v`.
+## Replay the adapter tests
+
+From the repository root with PyRattle installed, run the Python-only suite.
+Default discovery requires no Rattle executable.
+
+```sh
+python -I -m unittest discover -s tests -p test_adapter.py -v
+```
+
+After following the [protocol build instructions](protocol.md#replay-the-same-cases),
+pass the absolute path of a trusted executable explicitly. This runs local
+code with your permissions. The runner checks the path, but cannot establish
+the executable’s provenance.
+
+```sh
+python -I tests/test_adapter.py --binary "${binary:?set binary to the trusted byte_count path}"
+```
+
+The runner sends every [shared fixture](../protocol/fixtures.json) verbatim
+to both programs and checks stdout bytes, empty stderr and exit status.
+It also sends invalid UTF-8 and a 4,097-byte request. For valid fixtures,
+it compares typed calls against the Python reference and expected count.
+The adapter serializes the decoded text again, so this exercises different
+framing from fixtures with CRLF or Unicode escapes. The suite also checks
+a 4,096-byte typed request and rejects invalid arguments before launch.
+
+A missing or unusable binary, timeout, nonzero exit, protocol mismatch
+or skipped test fails the command. There is no fallback to a reference-only run when
+`--binary` is supplied. Passing the tests establishes agreement on these
+cases only.
