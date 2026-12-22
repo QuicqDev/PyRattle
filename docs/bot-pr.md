@@ -48,7 +48,20 @@ creation fails after branch creation, inspect that branch and the run log
 before retrying with a fresh proposal. Do not force-push or reopen under a
 personal account.
 
-For the first run, use a small documentation change. Check the run notice
-for the PR link, confirm the app's bot login on the commit and PR, and
-verify the diff, checks and human review controls before merging.
+## Verify a submission
+
+Open the [workflow run](https://github.com/QuicqDev/PyRattle/actions/workflows/bot-pr.yml)
+and follow the PR link in its notices. Check these identities separately.
+
+- The workflow actor is the human who dispatched the run.
+- The PR author and the author and committer of the new commit should all
+  be `quicqdev-pyrattle-bot[bot]`. The proposal commit keeps its original author.
+
+Confirm that the PR targets `main` and contains only the intended changes.
+An eligible maintainer can then open **Files changed** and select **Review
+changes** from their personal account. Check the diff and required checks
+before approving.
+
+## Disable access
+
 To disable access, remove the app's federation policy and uninstall the app.
