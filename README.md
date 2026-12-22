@@ -1,9 +1,9 @@
-# py-rattle
+# py-rattle-bridge
 
 Call a compiled [Rattle](https://github.com/anthropics/rattle) executable from Python.
 Each call starts a process. There are no third-party runtime dependencies.
 
-    python -m pip install py-rattle
+    python -m pip install py-rattle-bridge
 
 ## Text
 
