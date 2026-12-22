@@ -1,0 +1,85 @@
+#![dialect(Rust)]
+
+// Uncompiled example. See docs/protocol.md for the v1 grammar.
+use std::io::Read;
+use std::str::Chars;
+
+fn token(input: &mut Chars<'_>) -> Option<char> {
+    loop {
+        let c = input.next()?;
+        if c != ' ' && c != '\t' {
+            return Some(c);
+        }
+    }
+}
+
+fn hex_quad(input: &mut Chars<'_>) -> Option<u32> {
+    let mut value = 0;
+    for _ in 0..4 {
+        value = value * 16 + input.next()?.to_digit(16)?;
+    }
+    Some(value)
+}
+
+fn escape_width(input: &mut Chars<'_>) -> Option<usize> {
+    match input.next()? {
+        '"' | '\\' | '/' | 'b' | 'f' | 'n' | 'r' | 't' => Some(1),
+        'u' => {
+            let code = hex_quad(input)?;
+            if code >= 0xd800 && code <= 0xdbff {
+                if input.next()? != '\\' || input.next()? != 'u' {
+                    return None;
+                }
+                let low = hex_quad(input)?;
+                if low < 0xdc00 || low > 0xdfff {
+                    return None;
+                }
+                return Some(4);
+            }
+            // Reject a low surrogate without a preceding high surrogate.
+            Some(char::from_u32(code)?.len_utf8())
+        }
+        _ => None,
+    }
+}
+
+fn byte_count(frame: &[u8]) -> Option<usize> {
+    let mut input = std::str::from_utf8(frame).ok()?.chars();
+    for expected in ['[', '1', ',', '"'] {
+        if token(&mut input)? != expected {
+            return None;
+        }
+    }
+    let mut count = 0;
+    loop {
+        match input.next()? {
+            '"' => break,
+            '\\' => count += escape_width(&mut input)?,
+            c if c < ' ' => return None,
+            c => count += c.len_utf8(),
+        }
+    }
+    if token(&mut input)? != ']' {
+        return None;
+    }
+    let mut end = token(&mut input)?;
+    if end == '\r' {
+        end = input.next()?;
+    }
+    if end != '\n' || input.next().is_some() {
+        return None;
+    }
+    Some(count)
+}
+
+fn main() {
+    let mut frame = Vec::new();
+    std::io::stdin().take(4097).read_to_end(&mut frame).unwrap();
+    if frame.len() > 4096 {
+        println!("[1, \"error\", \"too_large\"]");
+    } else if let Some(count) = byte_count(&frame) {
+        println!("[1, \"ok\", {}]", count);
+    } else {
+        println!("[1, \"error\", \"invalid_request\"]");
+    }
+}
