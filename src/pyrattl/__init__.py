@@ -6,7 +6,10 @@ import subprocess
 from collections.abc import Mapping
 from typing import Any
 
-__all__ = ["Program", "run", "run_bytes", "run_json"]
+from . import _capture
+from ._capture import OutputLimitExceeded
+
+__all__ = ["OutputLimitExceeded", "Program", "run", "run_bytes", "run_json"]
 
 
 def run(
@@ -14,12 +17,33 @@ def run(
     *args: str,
     input: str | None = None,
     timeout: float | None = None,
+    stdout_limit: int | None = None,
+    stderr_limit: int | None = None,
     cwd: str | os.PathLike[str] | None = None,
     env: Mapping[str, str] | None = None,
     check: bool = True,
 ) -> subprocess.CompletedProcess[str]:
     """Run a local binary with UTF-8 I/O. Relative paths are local to the caller."""
     path = os.path.abspath(executable)
+    if stdout_limit is not None or stderr_limit is not None:
+        data = (
+            input.replace("\n", os.linesep).encode("utf-8")
+            if input is not None
+            else None
+        )
+        raw = _capture.capture(
+            [path, *args], data, timeout, cwd, env, stdout_limit, stderr_limit
+        )
+
+        def text(stream: bytes) -> str:
+            return stream.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+
+        result = subprocess.CompletedProcess(
+            raw.args, raw.returncode, text(raw.stdout), text(raw.stderr)
+        )
+        if check:
+            result.check_returncode()
+        return result
     return subprocess.run(
         [path, *args],
         input=input,
@@ -38,12 +62,21 @@ def run_bytes(
     *args: str,
     input: bytes | None = None,
     timeout: float | None = None,
+    stdout_limit: int | None = None,
+    stderr_limit: int | None = None,
     cwd: str | os.PathLike[str] | None = None,
     env: Mapping[str, str] | None = None,
     check: bool = True,
 ) -> subprocess.CompletedProcess[bytes]:
     """Run a local binary with binary I/O. Relative paths are local to the caller."""
     path = os.path.abspath(executable)
+    if stdout_limit is not None or stderr_limit is not None:
+        result = _capture.capture(
+            [path, *args], input, timeout, cwd, env, stdout_limit, stderr_limit
+        )
+        if check:
+            result.check_returncode()
+        return result
     return subprocess.run(
         [path, *args],
         input=input,
@@ -61,36 +94,52 @@ def run_json(
     payload: Any,
     *args: str,
     timeout: float | None = None,
+    stdout_limit: int | None = None,
+    stderr_limit: int | None = None,
     cwd: str | os.PathLike[str] | None = None,
     env: Mapping[str, str] | None = None,
 ) -> Any:
     """Send one JSON line and decode one JSON document from stdout."""
     request = json.dumps(payload, allow_nan=False, ensure_ascii=False)
     result = run(
-        executable, *args, input=request + "\n", timeout=timeout, cwd=cwd, env=env
+        executable,
+        *args,
+        input=request + "\n",
+        timeout=timeout,
+        cwd=cwd,
+        env=env,
+        stdout_limit=stdout_limit,
+        stderr_limit=stderr_limit,
     )
     return json.loads(result.stdout)
 
 
 class Program:
-    """Reuse an executable path, arguments and timeout across fresh processes."""
+    """Reuse an executable path, arguments, timeout and capture limits across fresh processes."""
 
     def __init__(
         self,
         executable: str | os.PathLike[str],
         *args: str,
         timeout: float | None = None,
+        stdout_limit: int | None = None,
+        stderr_limit: int | None = None,
     ) -> None:
         """Make the executable path absolute in the current directory now."""
+        _capture.validate_limits(stdout_limit, stderr_limit)
         self._executable = os.path.abspath(executable)
         self._args = args
         self._timeout = timeout
+        self._stdout_limit = stdout_limit
+        self._stderr_limit = stderr_limit
 
     def run(
         self,
         *args: str,
         input: str | None = None,
         timeout: float | None = None,
+        stdout_limit: int | None = None,
+        stderr_limit: int | None = None,
         cwd: str | os.PathLike[str] | None = None,
         env: Mapping[str, str] | None = None,
         check: bool = True,
@@ -102,6 +151,8 @@ class Program:
             *args,
             input=input,
             timeout=self._timeout if timeout is None else timeout,
+            stdout_limit=self._stdout_limit if stdout_limit is None else stdout_limit,
+            stderr_limit=self._stderr_limit if stderr_limit is None else stderr_limit,
             cwd=cwd,
             env=env,
             check=check,
@@ -112,6 +163,8 @@ class Program:
         *args: str,
         input: bytes | None = None,
         timeout: float | None = None,
+        stdout_limit: int | None = None,
+        stderr_limit: int | None = None,
         cwd: str | os.PathLike[str] | None = None,
         env: Mapping[str, str] | None = None,
         check: bool = True,
@@ -123,6 +176,8 @@ class Program:
             *args,
             input=input,
             timeout=self._timeout if timeout is None else timeout,
+            stdout_limit=self._stdout_limit if stdout_limit is None else stdout_limit,
+            stderr_limit=self._stderr_limit if stderr_limit is None else stderr_limit,
             cwd=cwd,
             env=env,
             check=check,
@@ -133,6 +188,8 @@ class Program:
         payload: Any,
         *args: str,
         timeout: float | None = None,
+        stdout_limit: int | None = None,
+        stderr_limit: int | None = None,
         cwd: str | os.PathLike[str] | None = None,
         env: Mapping[str, str] | None = None,
     ) -> Any:
@@ -143,6 +200,8 @@ class Program:
             *self._args,
             *args,
             timeout=self._timeout if timeout is None else timeout,
+            stdout_limit=self._stdout_limit if stdout_limit is None else stdout_limit,
+            stderr_limit=self._stderr_limit if stderr_limit is None else stderr_limit,
             cwd=cwd,
             env=env,
         )
