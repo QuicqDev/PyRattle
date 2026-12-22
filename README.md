@@ -76,12 +76,28 @@ Timeouts raise `subprocess.TimeoutExpired`. Invalid JSON raises `json.JSONDecode
 
 ### Available from source
 
-PyPI 0.0.1 provides `run` and `run_json`. For the following additions, run
+The 0.0.1 release provides `run` and `run_json`. This checkout still uses
+0.0.1 in its package metadata. The additions below are unreleased. Run
 `python -m pip install .` from the repository root in a fresh virtual environment.
 
 - [`run_bytes`](https://github.com/QuicqDev/PyRattle/blob/main/docs/execution.md) preserves binary input and output. All three calls accept `cwd` and `env`.
 - [`Program`](https://github.com/QuicqDev/PyRattle/blob/main/docs/program.md) reuses a path, arguments and timeout across fresh processes.
 - [`pyrattl.toolchain.discover`](https://github.com/QuicqDev/PyRattle/blob/main/docs/toolchain.md) locates Rattle, AnTT and Bazel with optional version probes.
+- [`pyrattl.asyncio_bridge`](https://github.com/QuicqDev/PyRattle/blob/main/docs/async.md) runs text, bytes and JSON calls asynchronously and reaps the direct child on cancellation.
+
+### Try the CLI from a source install
+
+Run [`pyrattl doctor`](https://github.com/QuicqDev/PyRattle/blob/main/docs/cli.md)
+for redacted tool diagnostics. It runs no tools by default and can report
+missing tools even when the Python starter works. In a new directory, try
+
+```sh
+pyrattl init demo
+python -I demo/main.py --message "Hello"
+```
+
+The starter uses Python as a stand-in. The `build`, `verify` and `test`
+commands require an explicit trusted Bazel path and a local target.
 
 ### Work with a trusted project (checkout only)
 
@@ -107,6 +123,9 @@ A successful [build](https://github.com/QuicqDev/PyRattle/blob/main/docs/build.m
 [`check`](https://github.com/QuicqDev/PyRattle/blob/main/docs/verify.md) requests the target’s default checks. Without
 independent proof evidence a successful build stays
 [`indeterminate`](https://github.com/QuicqDev/PyRattle/blob/main/docs/proof.md).
+Use `pyrattl.incremental.IncrementalTrials` to compare a prefix against
+fresh Rattle development state. The comparison reports diagnostics only.
+Live validation with the pinned toolchain is pending.
 
 [Standalone compilation](https://github.com/QuicqDev/PyRattle/blob/main/docs/compiler.md) requires an explicit `rattle`
 path, prepared libraries and `allow_unproved=True`. It skips all proofs,
@@ -125,6 +144,8 @@ of a Rattle build does not cover the Python caller or the data exchange.
 
 ## Guides
 
+- [Build the starter project](https://github.com/QuicqDev/PyRattle/blob/main/templates/starter/README.md) with a Python stand-in or try the optional Rattle target.
+- [Generate a searchable offline API reference](https://github.com/QuicqDev/PyRattle/blob/main/docs/api/README.md) for a specific source commit.
 - [Count words in Rattle](https://github.com/QuicqDev/PyRattle/tree/main/examples/word_count) walks through a Python caller and a Rattle target. Compiler validation is pending.
 - [Build from an external Bazel project](https://github.com/QuicqDev/PyRattle/blob/main/docs/external-project.md) covers the handoff to Python.
 - [Run integration tests](https://github.com/QuicqDev/PyRattle/blob/main/docs/integration.md) with your own compiled `cat` fixture.

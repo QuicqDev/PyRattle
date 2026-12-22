@@ -1,0 +1,6 @@
+#![dialect(Rust)]
+
+fn main() {
+    let message = std::env::args().nth(1).unwrap();
+    println!("{}", message);
+}

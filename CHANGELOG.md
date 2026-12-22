@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Added the `pyrattl` CLI with redacted `doctor`, offline `init` and project
+  commands for building, requesting verification and running tests.
+- Added cancellable text, bytes and JSON calls in `pyrattl.asyncio_bridge`.
+- Added `IncrementalTrials` to compare selected development trials with
+  fresh Rattle state and surface discrepancies without a proof verdict.
+- Included a starter project and added a searchable offline API reference
+  generator keyed by source commit.
 - Added `Project` for targeted Bazel builds, native tests, proof reports and
   incremental trials with explicitly configured tools.
 - Added opt-in unproved compilation, lossless compiler diagnostics, source

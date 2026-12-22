@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PyRattle API · {{revision}}</title>
+<style>
+  body { font: 1rem/1.5 system-ui, sans-serif; max-width: 56rem; margin: auto; padding: 1rem; overflow-wrap: anywhere }
+  a { color: #10528b }
+  h2 { margin-top: 2rem }
+  article { border-top: 1px solid #adbccb; padding: .5rem }
+  article:target { background: #eff8ff }
+  h3 { margin: .5rem 0 }
+  code { white-space: pre-wrap }
+  input { width: 100%; padding: .6rem; font: inherit; box-sizing: border-box }
+</style>
+<h1>PyRattle API</h1>
+<p>Source revision <code>{{revision}}</code><br>
+Wheel metadata reports pyrattl {{version}}. PyPI releases may expose fewer APIs.</p>
+<label for="search">Search names, signatures and descriptions</label>
+<input type="search" id="search" placeholder="Try run_json or timeout">
+<output aria-live="polite"></output>
+<main>{{sections}}</main>
+<script>
+  const search = document.querySelector("#search");
+  const entries = document.querySelectorAll("article");
+  function filter() {
+    const term = search.value.trim().toLowerCase();
+    let count = 0;
+    for (const entry of entries) {
+      entry.hidden = !entry.textContent.toLowerCase().includes(term);
+      if (!entry.hidden) count++;
+    }
+    for (const section of document.querySelectorAll("section")) {
+      section.hidden = !section.querySelector("article:not([hidden])");
+    }
+    document.querySelector("output").textContent = count + " results";
+  }
+  search.addEventListener("input", filter);
+  filter();
+</script>
+</html>
