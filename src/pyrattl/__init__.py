@@ -8,8 +8,9 @@ from typing import Any
 
 from . import _capture
 from ._capture import OutputLimitExceeded
+from .project import Project
 
-__all__ = ["OutputLimitExceeded", "Program", "run", "run_bytes", "run_json"]
+__all__ = ["OutputLimitExceeded", "Program", "Project", "run", "run_bytes", "run_json"]
 
 
 def run(

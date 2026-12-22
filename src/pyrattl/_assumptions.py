@@ -22,6 +22,8 @@ class Build:
     target: str
     invocation: str
     bin_root: Path
+    inputs_digest: str | None = None
+    configuration_digest: str | None = None
 
     def executable(self) -> Path:
         package, sep, name = self.target.removeprefix("//").partition(":")

@@ -1,0 +1,221 @@
+"""Report evidence for one build without inferring a theorem from its exit code."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from hashlib import sha256
+from pathlib import Path
+from stat import S_ISREG
+from typing import Literal
+
+from ._assumptions import AssumptionEvidence, BinaryOutputs, Build, collect
+from .compiler_diagnostics import Diagnostic, parse_diagnostics
+from .project import CommandResult, validate_target
+
+__all__ = ["ProofReport", "proof_report"]
+
+Mode = Literal["proved", "unproved"]
+Verdict = Literal["verified", "failed", "skipped", "indeterminate"]
+Freshness = Literal["unbound", "stale", "fresh"]
+
+
+@dataclass(frozen=True)
+class ProofReport:
+    """Snapshot of the command, observed outputs and independently bound evidence."""
+
+    command: CommandResult
+    target: str
+    invocation: str
+    outputs: tuple[Path, ...]
+    requested_mode: Mode
+    actual_mode: Mode | None
+    allow_unproved: bool
+    upstream_revision: str | None
+    tool_versions: tuple[tuple[str, str], ...]
+    inputs_digest: str | None
+    bin_root: Path | None
+    artifact_digests: tuple[tuple[Path, str], ...]
+    evidence: AssumptionEvidence | None
+    freshness: Freshness
+    verdict: Verdict
+    diagnostics: tuple[str, ...]
+    events: bytes
+    configuration_digest: str | None
+
+    @property
+    def compiler_diagnostics(self) -> tuple[Diagnostic, ...]:
+        """Parse stderr while retaining unrecognized Bazel output."""
+        return parse_diagnostics(self.command.stderr)
+
+    @property
+    def evidence_source(self) -> Path | None:
+        return self.evidence.source if self.evidence else None
+
+    @property
+    def assumptions(self) -> str | None:
+        return self.evidence.assumptions if self.evidence else None
+
+    @property
+    def scope(self) -> Literal["conditional-mir", "unknown"]:
+        return self.evidence.scope if self.evidence else "unknown"
+
+
+def _digest(path: Path) -> str | None:
+    if not path.is_absolute() or ".." in path.parts:
+        return None
+    try:
+        if not S_ISREG(path.lstat().st_mode):
+            return None
+        digest = sha256()
+        with path.open("rb") as stream:
+            while chunk := stream.read(1024 * 1024):
+                digest.update(chunk)
+        return digest.hexdigest()
+    except (OSError, ValueError):
+        return None
+
+
+def _bind(
+    build: Build,
+    record: BinaryOutputs,
+    outputs: tuple[Path, ...],
+    digests: dict[Path, str],
+    executable_sha256: str,
+) -> tuple[Freshness, AssumptionEvidence | None]:
+    for identity in (build, record.build):
+        if not (
+            identity.inputs_digest
+            and identity.inputs_digest.strip()
+            and identity.configuration_digest
+            and identity.configuration_digest.strip()
+        ):
+            return "unbound", None
+    executable = build.executable()
+    expected = {executable}
+    if record.sidecar is not None:
+        expected.add(executable.with_name(executable.name + ".verdict.axioms"))
+    if (
+        record.build != build
+        or record.executable != executable
+        or len(outputs) != len(expected)
+        or set(outputs) != expected
+        or digests.get(executable) != executable_sha256
+    ):
+        return "stale", None
+
+    evidence = collect(build, record)
+    if evidence.status == "stale":
+        return "stale", evidence
+    if evidence.digest is None:
+        return "unbound", evidence
+    if digests.get(evidence.source) != evidence.digest:
+        return "stale", None
+    return "fresh", evidence
+
+
+def proof_report(
+    *,
+    command: CommandResult,
+    target: str,
+    invocation: str,
+    outputs: tuple[Path, ...] = (),
+    requested_mode: Mode = "proved",
+    actual_mode: Mode | None = None,
+    allow_unproved: bool = False,
+    upstream_revision: str | None = None,
+    tool_versions: tuple[tuple[str, str], ...] = (),
+    inputs_digest: str | None = None,
+    configuration_digest: str | None = None,
+    events: bytes = b"",
+    build_diagnostics: tuple[str, ...] = (),
+    bin_root: Path | None = None,
+    binary_outputs: BinaryOutputs | None = None,
+    executable_sha256: str | None = None,
+) -> ProofReport:
+    """Inspect trusted, stable default outputs. No command is launched here.
+
+    Supply actual_mode and expected digests only from independent build metadata.
+    Freshness applies to assumption evidence, never to a proof of the executable.
+    """
+    validate_target(target)
+    if not invocation.strip():
+        raise ValueError("Expected a nonempty invocation ID")
+    if requested_mode not in ("proved", "unproved") or actual_mode not in (
+        None,
+        "proved",
+        "unproved",
+    ):
+        raise ValueError("Unknown proof mode")
+    if requested_mode == "unproved" and allow_unproved is not True:
+        raise ValueError("Requesting unproved builds requires allow_unproved=True")
+
+    diagnostics = list(build_diagnostics)
+    if actual_mode is None:
+        diagnostics.append("Actual build mode unavailable")
+    elif actual_mode != requested_mode:
+        diagnostics.append("Actual build mode differs from requested mode")
+    if actual_mode == "unproved" and not allow_unproved:
+        diagnostics.append("Unproved build observed without opt-in")
+
+    digests: dict[Path, str] = {}
+    evidence = None
+    freshness: Freshness = "unbound"
+    verdict: Verdict
+    if command.returncode:
+        verdict = "failed"
+        diagnostics.append(f"Build failed with return code {command.returncode}")
+    elif actual_mode == "unproved" or (
+        requested_mode == "unproved" and actual_mode is None
+    ):
+        verdict = "skipped"
+        diagnostics.append("Proofs skipped")
+    else:
+        verdict = "indeterminate"
+        diagnostics.append("No independent proof verdict available")
+
+    if not command.returncode:
+        for path in outputs:
+            digest = _digest(path)
+            if digest is None:
+                diagnostics.append(f"Artifact identity unavailable for {path}")
+            else:
+                digests[path] = digest
+        if (
+            verdict != "skipped"
+            and bin_root is not None
+            and binary_outputs is not None
+            and executable_sha256
+        ):
+            freshness, evidence = _bind(
+                Build(
+                    target, invocation, bin_root, inputs_digest, configuration_digest
+                ),
+                binary_outputs,
+                outputs,
+                digests,
+                executable_sha256,
+            )
+        if verdict != "skipped" and freshness != "fresh":
+            detail = evidence.status if evidence else freshness
+            diagnostics.append(f"Assumption evidence is {detail}")
+
+    return ProofReport(
+        command=command,
+        target=target,
+        invocation=invocation,
+        outputs=outputs,
+        requested_mode=requested_mode,
+        actual_mode=actual_mode,
+        allow_unproved=allow_unproved,
+        upstream_revision=upstream_revision,
+        tool_versions=tool_versions,
+        inputs_digest=inputs_digest,
+        configuration_digest=configuration_digest,
+        events=events,
+        bin_root=bin_root,
+        artifact_digests=tuple(digests.items()),
+        evidence=evidence,
+        freshness=freshness,
+        verdict=verdict,
+        diagnostics=tuple(diagnostics),
+    )

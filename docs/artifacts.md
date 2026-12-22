@@ -3,7 +3,8 @@
 [External project](external-project.md) describes the source review for
 [PyRattle #18](https://github.com/QuicqDev/PyRattle/issues/18). The paths
 below refer to anthropics/rattle at `3237c1496bb7566637d2bacf51c67d8c984d4e56`.
-PyRattle exposes no build API. The private helper in
+The checkout supports [Bazel builds](build.md) and [standalone compilation](compiler.md).
+The private helper in
 [`_artifacts.py`](../src/pyrattl/_artifacts.py) covers one wrapper-managed
 executable on Unix. It does not invoke Bazel.
 
