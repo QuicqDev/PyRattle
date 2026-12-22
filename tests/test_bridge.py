@@ -10,15 +10,20 @@ from pyrattl import run, run_json
 class BridgeTests(unittest.TestCase):
     def test_text_and_literal_arguments(self):
         arg = "a b; $HOME & echo"
-        result = run(Path(sys.executable), "-c",
-                     "import sys; print(sys.argv[1]); print(input())",
-                     arg, input="hello")
+        result = run(
+            Path(sys.executable),
+            "-c",
+            "import sys; print(sys.argv[1]); print(input())",
+            arg,
+            input="hello",
+        )
         self.assertEqual(result.stdout, arg + "\nhello\n")
 
     def test_json(self):
         data = {"items": ["雪", None, True, 7]}
-        self.assertEqual(run_json(sys.executable, data, "-X", "utf8", "-c",
-                                  "print(input())"), data)
+        self.assertEqual(
+            run_json(sys.executable, data, "-X", "utf8", "-c", "print(input())"), data
+        )
 
     def test_invalid_response(self):
         with self.assertRaises(json.JSONDecodeError):
