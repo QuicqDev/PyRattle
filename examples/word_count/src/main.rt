@@ -1,0 +1,7 @@
+#![dialect(Rust)]
+
+fn main() {
+    let text = std::env::args().nth(1).unwrap();
+    let words = text.split_whitespace().count();
+    println!("{}", words);
+}
