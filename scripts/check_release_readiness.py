@@ -57,7 +57,8 @@ def verify(path: Path, version: str) -> str:
     }
     sources["pyrattl/py.typed"] = package / "py.typed"
     starter = ROOT / "templates" / "starter"
-    if starter.is_dir() or (package / "cli.py").is_file():
+    has_cli = (package / "cli.py").is_file()
+    if starter.is_dir() or has_cli:
         # Hatch maps the reviewed starter into package data for python -m pyrattl.
         for name in (
             ".bazelversion",
@@ -73,6 +74,9 @@ def verify(path: Path, version: str) -> str:
         f"{info}/{key}" for key in ("METADATA", "WHEEL", "RECORD")
     )
     expected = set(sources) | {"pyrattl/__init__.py", metadata, wheel, record}
+    entry_points = f"{info}/entry_points.txt"
+    if has_cli:
+        expected.add(entry_points)
     # Keep inspection bounded for this small pure Python distribution.
     limit = 16 * 1024 * 1024
     if path.stat().st_size > limit:
@@ -93,6 +97,12 @@ def verify(path: Path, version: str) -> str:
                 raise ValueError(f"non-regular file: {entry.filename}")
         files = {name: archive.read(name) for name in names}
     check_record(files, record)
+    # Match the pinned Hatchling output exactly, including the sole script target.
+    if (
+        has_cli
+        and files[entry_points] != b"[console_scripts]\npyrattl = pyrattl.cli:main\n"
+    ):
+        raise ValueError(f"unexpected contents of {entry_points}")
     for name, source in sources.items():
         if files[name] != source.read_bytes():
             raise ValueError(f"{name} differs from checkout")

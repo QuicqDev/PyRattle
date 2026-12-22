@@ -21,6 +21,8 @@ STARTER_FILES = (
 )
 INFO = "pyrattl-0.1.0.dist-info"
 METADATA = f"{INFO}/METADATA"
+ENTRY_POINTS = f"{INFO}/entry_points.txt"
+CONSOLE_SCRIPT = b"[console_scripts]\npyrattl = pyrattl.cli:main\n"
 WHEEL = f"{INFO}/WHEEL"
 LICENSE = f"{INFO}/licenses/LICENSE"
 
@@ -37,6 +39,8 @@ class ReleaseReadinessTests(unittest.TestCase):
             for path in (src / "pyrattl").rglob("*.py")
         }
         self.files["pyrattl/py.typed"] = (src / "pyrattl/py.typed").read_bytes()
+        if (src / "pyrattl/cli.py").is_file():
+            self.files[ENTRY_POINTS] = CONSOLE_SCRIPT
         starter = ROOT / "templates/starter"
         if starter.is_dir():
             for name in STARTER_FILES:
@@ -100,19 +104,30 @@ Description-Content-Type: text/markdown
         self.check()
         self.check("--version", "0.0.1", error="expected pyrattl-0.0.1")
 
-    def test_packaged_starter_matches_checkout(self) -> None:
-        # Exercise the CLI layout even before the starter lands in this checkout.
+    def make_checkout(self, *, cli: bool) -> None:
+        # Exercise both layouts independently of which one is checked out.
         self.root = self.path.parent
         (self.root / "scripts").mkdir()
         for name in ("scripts/check_release_readiness.py", "LICENSE", "README.md"):
             shutil.copyfile(ROOT / name, self.root / name)
         for name in STARTER_FILES:
-            source = self.root / "templates/starter" / name
-            source.parent.mkdir(parents=True, exist_ok=True)
-            source.write_bytes(name.encode())
-            self.files[f"pyrattl/_template/{name}"] = source.read_bytes()
-        for module in ("cli", "__main__"):
-            self.files.setdefault(f"pyrattl/{module}.py", b"")
+            key = f"pyrattl/_template/{name}"
+            if cli:
+                source = self.root / "templates/starter" / name
+                source.parent.mkdir(parents=True, exist_ok=True)
+                source.write_bytes(name.encode())
+                self.files[key] = source.read_bytes()
+            else:
+                self.files.pop(key, None)
+        for key, data in (
+            ("pyrattl/cli.py", b""),
+            ("pyrattl/__main__.py", b""),
+            (ENTRY_POINTS, CONSOLE_SCRIPT),
+        ):
+            if cli:
+                self.files.setdefault(key, data)
+            else:
+                self.files.pop(key, None)
         for name, data in self.files.items():
             if name.startswith("pyrattl/") and not name.startswith(
                 "pyrattl/_template/"
@@ -120,6 +135,36 @@ Description-Content-Type: text/markdown
                 source = self.root / "src" / name
                 source.parent.mkdir(parents=True, exist_ok=True)
                 source.write_bytes(data)
+
+    def test_no_cli_rejects_injected_script(self) -> None:
+        self.make_checkout(cli=False)
+        self.build()
+        self.check()
+        self.files[ENTRY_POINTS] = CONSOLE_SCRIPT
+        self.build()
+        self.check(error=ENTRY_POINTS)
+
+    def test_cli_requires_only_the_reviewed_script(self) -> None:
+        self.make_checkout(cli=True)
+        self.build()
+        self.check()
+        del self.files[ENTRY_POINTS]
+        self.build()
+        self.check(error=ENTRY_POINTS)
+        for contents in (
+            b"",
+            CONSOLE_SCRIPT.replace(b":main", b":other"),
+            CONSOLE_SCRIPT.replace(b"pyrattl =", b"other ="),
+            CONSOLE_SCRIPT + b"other = pyrattl.cli:main\n",
+            CONSOLE_SCRIPT + b"[gui_scripts]\nother = pyrattl.cli:main\n",
+        ):
+            with self.subTest(contents=contents):
+                self.files[ENTRY_POINTS] = contents
+                self.build()  # Recompute RECORD so the contents check must catch it.
+                self.check(error=ENTRY_POINTS)
+
+    def test_packaged_starter_matches_checkout(self) -> None:
+        self.make_checkout(cli=True)
         self.build()
         self.check()
         key = "pyrattl/_template/.bazelversion"
