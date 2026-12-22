@@ -83,14 +83,44 @@ PyPI 0.0.1 provides `run` and `run_json`. For the following additions, run
 - [`Program`](https://github.com/QuicqDev/PyRattle/blob/main/docs/program.md) reuses a path, arguments and timeout across fresh processes.
 - [`pyrattl.toolchain.discover`](https://github.com/QuicqDev/PyRattle/blob/main/docs/toolchain.md) locates Rattle, AnTT and Bazel with optional version probes.
 
+### Work with a trusted project (checkout only)
+
+Supply a trusted workspace and explicit tool paths. Bazel can run workspace
+code with your permissions. Replace the paths and labels with your own.
+
+```python
+from pyrattl import Project
+
+project = Project("/work/demo", bazel="/opt/bin/bazel")
+build = project.build("//pkg:app")
+build.command.check_returncode()
+print(build.executable, build.diagnostics)
+print(project.test("//pkg:checks").status)
+print(project.check("//pkg:app").verdict)
+trial = project.check_incremental("//pkg:lib", prefix="io-read")
+print(trial.command.returncode)
+```
+
+[Project](https://github.com/QuicqDev/PyRattle/blob/main/docs/project.md) runs a separate command for each operation.
+A successful [build](https://github.com/QuicqDev/PyRattle/blob/main/docs/build.md), [test](https://github.com/QuicqDev/PyRattle/blob/main/docs/testing.md) or
+[incremental trial](https://github.com/QuicqDev/PyRattle/blob/main/docs/incremental.md) establishes no proof verdict.
+[`check`](https://github.com/QuicqDev/PyRattle/blob/main/docs/verify.md) requests the target’s default checks. Without
+independent proof evidence a successful build stays
+[`indeterminate`](https://github.com/QuicqDev/PyRattle/blob/main/docs/proof.md).
+
+[Standalone compilation](https://github.com/QuicqDev/PyRattle/blob/main/docs/compiler.md) requires an explicit `rattle`
+path, prepared libraries and `allow_unproved=True`. It skips all proofs,
+which can compromise memory safety. See also [compiler diagnostics](https://github.com/QuicqDev/PyRattle/blob/main/docs/compiler_diagnostics.md),
+[source contracts](https://github.com/QuicqDev/PyRattle/blob/main/docs/contracts.md) and [typed adapters](https://github.com/QuicqDev/PyRattle/blob/main/docs/adapter.md).
+
 ## Compatibility
 
 Run Python on a host that supports the binary’s OS and CPU requirements.
 For x86-64 Linux executables, a compatible Linux or WSL environment can work.
-Both output streams are [captured in memory without a size limit](https://github.com/QuicqDev/PyRattle/blob/main/docs/resources.md).
+By default both streams are [captured in memory without a size limit](https://github.com/QuicqDev/PyRattle/blob/main/docs/resources.md).
 
-PyRattle is an independent project. It provides no sandbox, compiler, native
-bindings or proof checks. It does not enforce a compiler version. Verification
+PyRattle is an independent project. It provides no sandbox, bundled compiler
+or native bindings. It does not enforce a compiler version. Verification
 of a Rattle build does not cover the Python caller or the data exchange.
 
 ## Guides

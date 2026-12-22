@@ -14,10 +14,10 @@ can invalidate even memory safety. The executable still depends on the
 backend, linker, libc and all other native code in the image. Review the
 [threat model][trust] before relying on any verdict.
 
-## Internal collector for the future build report
+## Internal collector for proof reports
 
 `pyrattl._assumptions` is private. It does not run Bazel or establish proof
-success. The following illustrates the boundary with the future #21 adapter.
+success. The [proof report](proof.md) calls it when independent metadata is available.
 
 ```python
 from pyrattl._assumptions import collect
@@ -29,7 +29,9 @@ if evidence.assumptions is not None:
 ```
 
 Supply an independent `Build` with an explicit main-workspace label,
-unique invocation ID and absolute configured bin root. Supply `BinaryOutputs`
+unique invocation ID and absolute configured bin root. For a proof report,
+include the independently recorded input and configuration digests in
+the output record’s `Build` as well. Supply `BinaryOutputs`
 only from trusted metadata for that successful configured target in that
 invocation. Include the published executable path and, if listed, the
 sidecar path and its independently established SHA-256 hex digest. These
@@ -39,8 +41,7 @@ Use stable local outputs in a trusted workspace during collection.
 On a cache hit the same bytes may have an old timestamp. Require current
 output membership and content identity again. Never derive the expected
 digest by hashing a leftover sibling. Pass `None` if the adapter cannot
-establish current outputs. Live discovery, cache validation and public
-report integration remain open.
+establish current outputs. Live discovery and independent cache validation remain open.
 
 | Status | Meaning |
 | --- | --- |

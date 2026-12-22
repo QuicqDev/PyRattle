@@ -4,7 +4,8 @@ For [PyRattle #18](https://github.com/QuicqDev/PyRattle/issues/18), we reviewed
 [anthropics/rattle at `3237c1496bb7566637d2bacf51c67d8c984d4e56`][example].
 The example documents one check, `bazel build --nobuild :program`.
 For Python, the usable handoff is a trusted executable from a separate,
-successful build. PyRattle does not invoke Bazel or interpret proof artifacts.
+successful build. The checkout also supports [invoking Bazel](build.md)
+and [inspecting proof evidence](proof.md).
 
 **Evidence level** — source inspection and file comparison only. We have
 not run Bazel analysis, bootstrapped the compiler, built the target or run

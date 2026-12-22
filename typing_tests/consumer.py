@@ -3,7 +3,11 @@
 from pathlib import Path
 from subprocess import CompletedProcess
 
-from pyrattl import Program, run, run_json
+from pyrattl import Program, Project, run, run_json
+from pyrattl.build import BuildResult
+from pyrattl.incremental import IncrementalResult
+from pyrattl.proof import ProofReport
+from pyrattl.testing import TestResult
 
 
 def consume(program: Path) -> str:
@@ -24,3 +28,19 @@ def invalid_input() -> None:
 def consume_bytes(program: Path) -> CompletedProcess[bytes]:
     binary = Program(program, stdout_limit=1024, stderr_limit=256)
     return binary.run_bytes(input=b"hello", stderr_limit=0)
+
+
+def workspace(
+    root: Path, bazel: Path, target: str
+) -> tuple[BuildResult, TestResult, ProofReport, IncrementalResult]:
+    project = Project(root, bazel=bazel)
+    return (
+        project.build(target),
+        project.test(target),
+        project.check(target),
+        project.check_incremental(target, prefix="io-read"),
+    )
+
+
+def invalid_prefix(project: Project) -> None:
+    project.check_incremental("//:app", prefix=42)  # ty: ignore[invalid-argument-type]

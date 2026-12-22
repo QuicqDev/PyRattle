@@ -26,6 +26,8 @@ marker and runs ty on a copy of [the consumer](../typing_tests/consumer.py)
 using that environment. The consumer is checked statically, so no Rattle
 binary is required.
 
-The bytes argument is intentionally invalid. The check fails if ty stops
-reporting that argument error, because the corresponding ignore comment
+The wheel consumer also checks the return types of all four `Project`
+operations. The bytes argument to `run` and the integer prefix passed to
+`check_incremental` are intentionally invalid. The check fails if ty stops
+reporting either argument error, because the corresponding ignore comment
 would become unused.

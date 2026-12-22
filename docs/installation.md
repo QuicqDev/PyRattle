@@ -1,8 +1,9 @@
 # Install PyRattle and choose a Rattle executable
 
 If you already have a compiled program, install only the Python bridge.
-PyRattle never installs a compiler, downloads a toolchain or builds a
-program. Running a program gives it your permissions. Use trusted files.
+Installing PyRattle does not install a compiler or build a Rattle program.
+The checkout can [invoke tools you supply](project.md).
+Running a program gives it your permissions. Use trusted files.
 
 ## Install and check the bridge
 
@@ -18,7 +19,7 @@ python -m venv .venv-release
 .venv-release/bin/python -I scripts/check_install.py
 ```
 
-For local toolchain discovery, `Program` and byte I/O, install this checkout
+For `Project`, local toolchain discovery, `Program` and byte I/O, install this checkout
 in a fresh environment. Both distributions currently report **0.0.1**.
 Use `--checkout` to check the additional APIs.
 
