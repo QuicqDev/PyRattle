@@ -1,0 +1,34 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">PyRattle — a turquoise rattlesnake coiled into a P</title>
+  <defs>
+    <linearGradient id="scales" x2="0" y2="1">
+      <stop stop-color="#42f0d2"/>
+      <stop offset="1" stop-color="#00a29e"/>
+    </linearGradient>
+    <linearGradient id="gold" x2="1" y2="0">
+      <stop stop-color="#ffdf69"/>
+      <stop offset=".6" stop-color="#ffc338"/>
+      <stop offset="1" stop-color="#f59121"/>
+    </linearGradient>
+    <path id="coil" d="M196 176Q183 201 137 201H98Q73 201 73 176V92Q73 62 103 62H139A28 28 0 0 1 139 118H58V163H139A73 73 0 0 0 139 17H103Q28 17 28 92V176Q28 242 98 242H134Q201 242 215 187Z"/>
+  </defs>
+  <g stroke="#082739" stroke-width="9" stroke-linejoin="round" stroke-linecap="round">
+    <use xlink:href="#coil" fill="url(#scales)"/>
+    <path fill="#00727c" stroke="none" d="M31 128H71V176Q71 203 98 203H131Q73 229 35 199Q31 187 31 176Z"/>
+    <path fill="#047b83" stroke="none" d="M84 120H139A30 30 0 0 0 169 90Q203 137 145 160H84Z"/>
+    <path fill="#087a83" stroke="none" d="M101 25L117 40L101 55L85 40ZM143 25L157 42L140 55L126 38ZM182 43L185 65L164 68L161 46Z"/>
+    <use xlink:href="#coil" fill="none"/>
+    <path fill="none" stroke="#a4ffe3" stroke-width="6" d="M42 93Q42 44 82 34"/>
+    <g transform="translate(197 189) rotate(38)" fill="url(#gold)" stroke-width="7">
+      <rect x="-12" y="-63" width="24" height="28" rx="12"/>
+      <rect x="-17" y="-47" width="34" height="24" rx="12"/>
+      <rect x="-21" y="-30" width="42" height="26" rx="13"/>
+      <rect x="-23" y="-11" width="46" height="26" rx="13"/>
+    </g>
+    <path fill="url(#scales)" d="M22 163Q4 144 22 125Q43 104 82 104Q104 104 121 121L147 145Q155 153 148 165Q141 179 119 179H64Q39 179 22 163Z"/>
+    <path fill="#a1ffe0" stroke-width="6" d="M38 158Q58 170 92 158Q119 149 150 154Q151 179 119 179H64Q46 179 38 158Z"/>
+    <path fill="#ffd354" stroke-width="6" d="M55 119L101 136Q98 152 78 150Q55 147 55 119Z"/>
+    <ellipse fill="#082739" stroke="none" cx="82" cy="138" rx="6" ry="10"/>
+    <path d="M126 143L129 142" stroke-width="6"/>
+  </g>
+</svg>

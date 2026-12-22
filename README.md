@@ -1,84 +1,106 @@
-# pyrattl
+<p align="center">
+  <img src="https://raw.githubusercontent.com/QuicqDev/PyRattle/main/docs/assets/pyrattle.svg" width="124" alt="PyRattle">
+</p>
 
-Call a compiled [Rattle](https://github.com/anthropics/rattle) program from Python
-using text or JSON over standard I/O. Each call starts a process. The Python
-package has no third-party runtime dependencies.
+<h1 align="center">PyRattle</h1>
+
+<p align="center">Call compiled <a href="https://github.com/anthropics/rattle">Rattle</a> programs from Python with UTF-8 text or JSON over standard I/O.</p>
+
+<p align="center">
+  <a href="https://pypi.org/project/pyrattl/"><img src="https://img.shields.io/pypi/v/pyrattl" alt="PyPI version"></a>
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB" alt="Python 3.10+">
+  <a href="https://github.com/QuicqDev/PyRattle/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-277A62" alt="MIT license"></a>
+</p>
+
+<p align="center">
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="#call-your-rattle-program">Usage</a> ·
+  <a href="https://github.com/QuicqDev/PyRattle/tree/main/examples">Examples</a> ·
+  <a href="#guides">Guides</a> ·
+  <a href="https://github.com/QuicqDev/PyRattle/blob/main/docs/troubleshooting.md">Troubleshooting</a>
+</p>
 
 ## Quickstart
 
-Install with Python 3.10 or later in a virtual environment.
+Install [`pyrattl`](https://pypi.org/project/pyrattl/) in a Python 3.10+ virtual
+environment. The package has no third-party runtime dependencies.
 
 ```sh
 python -m pip install pyrattl
 ```
 
-Try both calls using your Python interpreter as an echo program. This checks
-the data exchange without requiring a Rattle build.
+Try both calls without building Rattle. This example uses your Python interpreter
+as a child process that copies stdin to stdout.
 
 ```python
 import sys
 from pyrattl import run, run_json
 
 echo = ("-X", "utf8", "-c", "import sys; sys.stdout.write(sys.stdin.read())")
+
 result = run(sys.executable, *echo, input="Hello!\n", timeout=5)
 assert result.stdout == "Hello!\n"
 
 payload = {"items": ["雪", 42, None]}
-assert run_json(sys.executable, payload, *echo, timeout=5) == payload
+answer = run_json(sys.executable, payload, *echo, timeout=5)
+assert answer == payload
 print("Text and JSON round trips passed")
 ```
 
 ## Call your Rattle program
 
-Build a trusted executable separately using the
-[Rattle guide](https://github.com/anthropics/rattle/blob/main/rattle/docs/GUIDE.md).
-Run Python where that binary can execute. Replace the example paths and inputs
-below with your own. A relative path resolves from Python's working directory.
-There is no search on `PATH`.
+Build a trusted executable separately. Each call starts a fresh process with
+your permissions and passes arguments directly, without a shell. Use an absolute
+path or one relative to Python’s working directory. PyRattle never searches
+`PATH` for the program.
 
-For a program that accepts a name as its first argument, use `run`.
-
-```python
-from pyrattl import run
-
-result = run("./hello_rattle", "Alice", timeout=5)
-print(result.stdout)
-```
-
-Arguments pass directly to the program without a shell. Use `input="hello"`
-for UTF-8 stdin. By default the program reads EOF. Both output streams are
-captured in memory. Use `check=False` with `run` to inspect `result.returncode`
-and `result.stderr` after a nonzero exit.
-
-For a program that reads one JSON line and writes one JSON document, use
-`run_json`. Send diagnostics to stderr so stdout contains only the answer.
+For example, if your compiled `cat` copies stdin to stdout, replace the path
+below with its location.
 
 ```python
-from pyrattl import run_json
+from pyrattl import run, run_json
 
-answer = run_json("./sort_numbers", {"values": [3, 1, 2]}, timeout=5)
+binary = "./rattle-cat"
+print(run(binary, input="Hello, Rattle!", timeout=5).stdout)
+print(run_json(binary, {"values": [3, 1, 2]}, timeout=5))
 ```
 
-By default, a nonzero exit raises `subprocess.CalledProcessError` with captured
-stdout and stderr. Timeouts raise `subprocess.TimeoutExpired`. Invalid JSON
-output raises `json.JSONDecodeError`.
+| API | What the program receives | What Python returns |
+| --- | --- | --- |
+| `run(path, *args, input=text)` | UTF-8 text, or EOF if omitted | A `CompletedProcess` with text stdout and stderr |
+| [`run_json(path, payload, *args)`](https://github.com/QuicqDev/PyRattle/blob/main/docs/json.md) | One UTF-8 JSON line | The single JSON document from stdout, decoded into Python |
+
+Send diagnostics to stderr. A nonzero exit raises `subprocess.CalledProcessError`
+by default. Use `run(..., check=False)` to inspect `returncode` and `stderr`.
+Timeouts raise `subprocess.TimeoutExpired`. Invalid JSON raises `json.JSONDecodeError`.
+
+### Available from source
+
+PyPI 0.0.1 provides `run` and `run_json`. For the following additions, run
+`python -m pip install .` from the repository root in a fresh virtual environment.
+
+- [`run_bytes`](https://github.com/QuicqDev/PyRattle/blob/main/docs/execution.md) preserves binary input and output. All three calls accept `cwd` and `env`.
+- [`Program`](https://github.com/QuicqDev/PyRattle/blob/main/docs/program.md) reuses a path, arguments and timeout across fresh processes.
+- [`pyrattl.toolchain.discover`](https://github.com/QuicqDev/PyRattle/blob/main/docs/toolchain.md) locates Rattle, AnTT and Bazel with optional version probes.
 
 ## Compatibility
 
-| Component | Requirement or limitation |
-| --- | --- |
-| Python | Package metadata requires Python 3.10 or later. |
-| Host | Python must be able to launch the executable on the host OS and CPU. For an x86-64 Linux binary, use a compatible Linux environment, including a suitably configured WSL distribution. |
-| Rattle | Bring a compiled executable. The bridge does not select or check a compiler version. |
-| Data exchange | UTF-8 text on stdin, stdout and stderr. JSON calls require one request and one response per process. |
+Run Python on a host that supports the binary’s OS and CPU requirements.
+For x86-64 Linux executables, a compatible Linux or WSL environment can work.
+Both output streams are [captured in memory without a size limit](https://github.com/QuicqDev/PyRattle/blob/main/docs/resources.md).
 
-This independent package runs trusted local programs with the caller's
-permissions. It provides no sandbox, compiler, native bindings or proof checks.
-Any guarantees of a verified Rattle build do not extend to the Python caller
-or the data exchange.
+PyRattle is an independent project. It provides no sandbox, compiler, native
+bindings or proof checks. It does not enforce a compiler version. Verification
+of a Rattle build does not cover the Python caller or the data exchange.
 
-[Troubleshooting](https://github.com/QuicqDev/PyRattle/blob/main/docs/troubleshooting.md)
-· [Changelog](https://github.com/QuicqDev/PyRattle/blob/main/CHANGELOG.md)
+## Guides
+
+- [Count words in Rattle](https://github.com/QuicqDev/PyRattle/tree/main/examples/word_count) walks through a Python caller and a Rattle target. Compiler validation is pending.
+- [Build from an external Bazel project](https://github.com/QuicqDev/PyRattle/blob/main/docs/external-project.md) covers the handoff to Python.
+- [Run integration tests](https://github.com/QuicqDev/PyRattle/blob/main/docs/integration.md) with your own compiled `cat` fixture.
+- [Check Python types](https://github.com/QuicqDev/PyRattle/blob/main/docs/typing.md) using the source checkout’s annotated wheel.
+
+[Changelog](https://github.com/QuicqDev/PyRattle/blob/main/CHANGELOG.md)
 · [Contributing](https://github.com/QuicqDev/PyRattle/blob/main/CONTRIBUTING.md)
 · [Security](https://github.com/QuicqDev/PyRattle/blob/main/SECURITY.md)
 · [MIT license](https://github.com/QuicqDev/PyRattle/blob/main/LICENSE)
