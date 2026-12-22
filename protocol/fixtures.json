@@ -1,0 +1,140 @@
+[
+  {
+    "name": "empty",
+    "stdin": "[1,\"\"]\n",
+    "stdout": "[1, \"ok\", 0]\n",
+    "exit": 0
+  },
+  {
+    "name": "unicode",
+    "stdin": "[1, \"雪🙂\"]\n",
+    "stdout": "[1, \"ok\", 7]\n",
+    "exit": 0
+  },
+  {
+    "name": "combining",
+    "stdin": "[1, \"é\"]\n",
+    "stdout": "[1, \"ok\", 3]\n",
+    "exit": 0
+  },
+  {
+    "name": "crlf",
+    "stdin": " \t[ 1 , \"é\" ] \r\n",
+    "stdout": "[1, \"ok\", 2]\n",
+    "exit": 0
+  },
+  {
+    "name": "escapes",
+    "stdin": "[1, \"\\b\\f\\n\\r\\t\\\"\\\\\\u0000\"]\n",
+    "stdout": "[1, \"ok\", 8]\n",
+    "exit": 0
+  },
+  {
+    "name": "escaped_unicode",
+    "stdin": "[1,\"\\u007f\\u0080\\u07ff\\u0800\\uD83D\\uDE42\\/\"]\n",
+    "stdout": "[1, \"ok\", 13]\n",
+    "exit": 0
+  },
+  {
+    "name": "empty_eof",
+    "stdin": "",
+    "stdout": "[1, \"error\", \"invalid_request\"]\n",
+    "exit": 0
+  },
+  {
+    "name": "missing_lf",
+    "stdin": "[1,\"雪\"]",
+    "stdout": "[1, \"error\", \"invalid_request\"]\n",
+    "exit": 0
+  },
+  {
+    "name": "truncated",
+    "stdin": "[1,\"雪",
+    "stdout": "[1, \"error\", \"invalid_request\"]\n",
+    "exit": 0
+  },
+  {
+    "name": "multiple",
+    "stdin": "[1,\"x\"]\n[1,\"y\"]\n",
+    "stdout": "[1, \"error\", \"invalid_request\"]\n",
+    "exit": 0
+  },
+  {
+    "name": "extra_lf",
+    "stdin": "[1,\"x\"]\n\n",
+    "stdout": "[1, \"error\", \"invalid_request\"]\n",
+    "exit": 0
+  },
+  {
+    "name": "internal_cr",
+    "stdin": "[1,\r\"x\"]\n",
+    "stdout": "[1, \"error\", \"invalid_request\"]\n",
+    "exit": 0
+  },
+  {
+    "name": "bom",
+    "stdin": "﻿[1,\"x\"]\n",
+    "stdout": "[1, \"error\", \"invalid_request\"]\n",
+    "exit": 0
+  },
+  {
+    "name": "unsupported",
+    "stdin": "[2,\"x\"]\n",
+    "stdout": "[1, \"error\", \"invalid_request\"]\n",
+    "exit": 0
+  },
+  {
+    "name": "boolean",
+    "stdin": "[true,\"x\"]\n",
+    "stdout": "[1, \"error\", \"invalid_request\"]\n",
+    "exit": 0
+  },
+  {
+    "name": "float",
+    "stdin": "[1.0,\"x\"]\n",
+    "stdout": "[1, \"error\", \"invalid_request\"]\n",
+    "exit": 0
+  },
+  {
+    "name": "exponent",
+    "stdin": "[1e0,\"x\"]\n",
+    "stdout": "[1, \"error\", \"invalid_request\"]\n",
+    "exit": 0
+  },
+  {
+    "name": "wrong_type",
+    "stdin": "[1,null]\n",
+    "stdout": "[1, \"error\", \"invalid_request\"]\n",
+    "exit": 0
+  },
+  {
+    "name": "extra_field",
+    "stdin": "[1,\"x\",0]\n",
+    "stdout": "[1, \"error\", \"invalid_request\"]\n",
+    "exit": 0
+  },
+  {
+    "name": "unpaired_high",
+    "stdin": "[1,\"\\ud800\"]\n",
+    "stdout": "[1, \"error\", \"invalid_request\"]\n",
+    "exit": 0
+  },
+  {
+    "name": "unpaired_low",
+    "stdin": "[1,\"\\udfff\"]\n",
+    "stdout": "[1, \"error\", \"invalid_request\"]\n",
+    "exit": 0
+  },
+  {
+    "name": "bad_escape",
+    "stdin": "[1,\"\\q\"]\n",
+    "stdout": "[1, \"error\", \"invalid_request\"]\n",
+    "exit": 0
+  },
+  {
+    "name": "raw_control",
+    "stdin": "[1,\"\u0000\"]\n",
+    "stdout": "[1, \"error\", \"invalid_request\"]\n",
+    "exit": 0
+  }
+]
