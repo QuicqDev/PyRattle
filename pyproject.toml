@@ -11,8 +11,8 @@ requires-python = ">=3.10"
 keywords = ["rattle", "subprocess", "json", "interop"]
 
 [project.urls]
-Repository = "https://github.com/QuicqDev/py-rattle"
-Issues = "https://github.com/QuicqDev/py-rattle/issues"
+Repository = "https://github.com/QuicqDev/pyrattle"
+Issues = "https://github.com/QuicqDev/pyrattle/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pyrattl"]
