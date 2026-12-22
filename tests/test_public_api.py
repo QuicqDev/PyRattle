@@ -5,7 +5,57 @@ import sys
 import unittest
 from pathlib import Path
 
-from pyrattl import run, run_json
+import pyrattl
+from pyrattl import OutputLimitExceeded, Program, Project, run, run_bytes, run_json
+from pyrattl.project import Project as WorkspaceProject
+from pyrattl.proof import proof_report
+
+
+class PublicApiTests(unittest.TestCase):
+    def test_checkout_exports(self) -> None:
+        self.assertCountEqual(
+            pyrattl.__all__,
+            [
+                "run",
+                "run_bytes",
+                "run_json",
+                "Program",
+                "Project",
+                "OutputLimitExceeded",
+            ],
+        )
+        self.assertIs(Project, WorkspaceProject)
+
+    def test_binary_echo_and_limit_through_both_entry_points(self) -> None:
+        args = (
+            sys.executable,
+            "-I",
+            "-c",
+            "import sys; sys.stdout.buffer.write(sys.stdin.buffer.read())",
+        )
+        data = bytes(range(256))
+        program = Program(*args, timeout=5, stdout_limit=len(data) - 1)
+        with self.assertRaises(OutputLimitExceeded) as caught:
+            program.run_bytes(input=data, check=False)
+        self.assertEqual(caught.exception.stream, "stdout")
+        self.assertEqual(caught.exception.limit, len(data) - 1)
+
+        direct = run_bytes(*args, input=data, timeout=5, stdout_limit=len(data))
+        self.assertEqual(direct.stdout, data)
+        self.assertEqual(
+            program.run_bytes(input=data, stdout_limit=len(data)).stdout, data
+        )
+
+    def test_successful_tool_output_cannot_certify_a_build(self) -> None:
+        project = Project(Path.cwd(), bazel=sys.executable, timeout=5)
+        command = project.invoke("bazel", "-I", "-c", "print('verified')")
+        command.check_returncode()
+        self.assertEqual(command.stdout.strip(), b"verified")
+        report = proof_report(
+            command=command, target="//:example", invocation="fixture"
+        )
+        self.assertEqual(report.verdict, "indeterminate")
+        self.assertIsNone(report.assumptions)
 
 
 class RunTests(unittest.TestCase):

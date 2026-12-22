@@ -4,11 +4,27 @@ import json
 import os
 import subprocess
 from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from . import _capture
 from ._capture import OutputLimitExceeded
-from .project import Project
+
+if TYPE_CHECKING:
+    from .project import Project
+else:
+    # Keep workspace dependencies out of bridge-only processes.
+    def __getattr__(name: str) -> object:
+        if name == "Project":
+            from .project import Project
+
+            globals()[name] = Project
+            return Project
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | {"Project"})
+
 
 __all__ = ["OutputLimitExceeded", "Program", "Project", "run", "run_bytes", "run_json"]
 
