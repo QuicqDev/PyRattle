@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Literal
 if TYPE_CHECKING:
     from .build import BuildResult
     from .incremental import IncrementalResult
-    from .proof import ProofReport
+    from .proof import Mode, ProofProvenance, ProofReport
     from .testing import TestResult
 
 __all__ = ["CommandResult", "Project", "validate_target"]
@@ -92,11 +92,30 @@ class Project:
 
         return test(self, target)
 
-    def check(self, target: str) -> ProofReport:
+    def check(
+        self,
+        target: str,
+        *,
+        provenance: ProofProvenance | None = None,
+        requested_mode: Mode = "proved",
+        allow_unproved: bool = False,
+    ) -> ProofReport:
         """Request default proof checks and report the available evidence."""
         from .verify import verify
 
-        return verify(self, target)
+        if (
+            provenance is None
+            and requested_mode == "proved"
+            and allow_unproved is False
+        ):
+            return verify(self, target)
+        return verify(
+            self,
+            target,
+            provenance=provenance,
+            requested_mode=requested_mode,
+            allow_unproved=allow_unproved,
+        )
 
     def check_incremental(
         self, target: str, *, prefix: str | None = None

@@ -1,9 +1,13 @@
+import hashlib
+import importlib.util
+import io
 import json
 import platform
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import cast
 from unittest.mock import patch
@@ -69,7 +73,10 @@ class CompilerTests(unittest.TestCase):
                 (self.root / interface.with_suffix(suffix)).write_bytes(b"prepared")
 
     def build(
-        self, name: str = "bank", deps: tuple[str, ...] = ("core", "std")
+        self,
+        name: str = "bank",
+        deps: tuple[str, ...] = ("core", "std"),
+        expected: dict[str | Path, str] | None = None,
     ) -> CompileResult:
         return compile_binary(
             self.project,
@@ -79,6 +86,7 @@ class CompilerTests(unittest.TestCase):
             libraries=self.libs,
             dependencies=deps,
             allow_unproved=True,
+            expected_sha256=expected,
         )
 
     def assert_clean(self) -> None:
@@ -224,3 +232,82 @@ class CompilerTests(unittest.TestCase):
             ):
                 self.build()
             self.assert_clean()
+
+    def test_expected_digests(self) -> None:
+        paths = [
+            self.source,
+            self.tool,
+            *(Path("core" + suffix) for suffix in (".rti", ".rtc", ".rts", ".rtg")),
+        ]
+        expected: dict[str | Path, str] = {
+            self.source: hashlib.sha256(b"success").hexdigest(),
+            self.tool: hashlib.sha256(
+                (f"#!{sys.executable} -I\n" + _TOOL).encode()
+            ).hexdigest(),
+            **{path: hashlib.sha256(b"prepared").hexdigest() for path in paths[2:]},
+        }
+        for path in paths:
+            with (
+                self.subTest(path=path),
+                self.assertRaisesRegex(ValueError, "mismatch"),
+            ):
+                self.build(expected={**expected, path: "0" * 64})
+        for name, digest in (("unused", "0" * 64), ("core.rti", "x" * 64)):
+            with self.assertRaises(ValueError):
+                self.build(expected={name: digest})
+        self.assertFalse(self.log.exists())
+        self.assert_clean()
+        self.assertTrue(self.build(expected=expected).proofs_skipped)
+
+    def test_bank_harness(self) -> None:
+        script = Path(__file__).resolve().parents[1] / "integration/compiler_run.py"
+        spec = importlib.util.spec_from_file_location("compiler_run", script)
+        assert spec is not None and spec.loader is not None
+        harness = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(harness)
+        bank = self.root / "tests/first_programs/bank/src/main.rt"
+        bank.parent.mkdir(parents=True)
+        bank.write_bytes(b"fixture")
+        names = "core,os,access,heap,global,alloc,std"
+        for name in names.split(","):
+            directory = self.root / "libs" / name
+            directory.mkdir(parents=True)
+            for suffix in (".rti", ".rtc", ".rts", ".rtg"):
+                (directory / (name + suffix)).write_bytes(b"prepared")
+        args = [
+            str(script),
+            "--root",
+            str(self.root),
+            "--compiler",
+            self.tool.name,
+            "--library-dir",
+            "libs",
+            "--sha256",
+            "libs/std/std.rtg",
+            hashlib.sha256(b"prepared").hexdigest(),
+        ]
+        with (
+            patch.object(sys, "argv", args),
+            redirect_stderr(io.StringIO()),
+            self.assertRaises(SystemExit) as missing,
+        ):
+            harness.main()
+        self.assertEqual(missing.exception.code, 2)
+        args.append("--allow-unproved")
+        with patch.object(sys, "argv", args), redirect_stdout(io.StringIO()) as report:
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                harness.main()
+            self.assertFalse(self.log.exists())
+            vars(harness)["_SOURCE_SHA256"] = hashlib.sha256(b"fixture").hexdigest()
+            before = set(self.root.iterdir())
+            with self.assertRaisesRegex(RuntimeError, "Unexpected bank result"):
+                harness.main()
+            # The fake compiler produces /bin/echo, which writes one newline.
+            vars(harness)["_EXPECTED"] = b"\n"
+            self.assertEqual(harness.main(), 0)
+        self.assertIn("proofs skipped", report.getvalue())
+        command = json.loads(self.log.read_text())
+        self.assertEqual(command[1:5], ["build", "--unproved", "--crate-name", "bank"])
+        self.assertEqual(command[8], names)
+        self.assertEqual(command[-1], f"bank={bank},core,std")
+        self.assertEqual(set(self.root.iterdir()), before | {self.log})

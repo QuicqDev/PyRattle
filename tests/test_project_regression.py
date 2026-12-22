@@ -8,10 +8,9 @@ from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from pyrattl._assumptions import BinaryOutputs, Build
 from pyrattl.build import build
 from pyrattl.project import Project
-from pyrattl.proof import ProofReport, proof_report
+from pyrattl.proof import BinaryOutputs, Build, ProofReport, proof_report
 from pyrattl.verify import verify
 
 TARGET = "//:program"
@@ -45,7 +44,8 @@ case = Path("scenario").read_text()
 assert command in ("build", "test")
 label = "//:program.tests" if command == "test" else "//:program"
 assert label in sys.argv
-invocation = option("--invocation_id", str(uuid.uuid4()))
+invocation = option("--invocation_id")
+assert uuid.UUID(invocation).version == 4
 if case == "wrong-invocation":
     invocation = str(uuid.uuid4())
 if case == "wrong-target":
@@ -75,6 +75,11 @@ if command == "test":
         emit("targetSummary", target, "targetSummary",
              {"overallTestStatus": "FAILED_TO_BUILD"})
     else:
+        attempt = "FAILED" if status else "PASSED"
+        if case == "skipped":
+            attempt = "NO_STATUS"
+        emit("testResult", dict(target, run=1, attempt=1), "testResult",
+             {"status": attempt, "cachedLocally": case == "cached"})
         emit("testSummary", target, "testSummary",
              {"overallStatus": "FAILED" if status else "PASSED", "totalRunCount": 1,
               "totalNumCached": int(case == "cached")})
@@ -212,14 +217,28 @@ class ProjectRegressions(unittest.TestCase):
             ("cached", 0, "cached"),
             ("failure", 1, "build_failed"),
             ("interrupted", 0, "indeterminate"),
+            ("wrong-invocation", 0, "indeterminate"),
+            ("wrong-target", 0, "missing"),
+            ("skipped", 0, "indeterminate"),
         ):
             with self.subTest(case=case):
                 self.scenario(case, status=status, outputs=())
                 result = self.project.test("//:program.tests")
                 self.assertEqual(result.status, expected)
+                self.assertTrue(result.events)
+                self.assertIn(
+                    "--invocation_id=" + result.invocation, result.command.argv
+                )
                 self.assertEqual(result.command.returncode, status)
 
     def test_unproved_requires_consent_and_stays_visible(self) -> None:
+        with self.assertRaises(ValueError):
+            self.project.check(TARGET, requested_mode="unproved")
+        skipped = self.project.check(
+            TARGET, requested_mode="unproved", allow_unproved=True
+        )
+        self.assertEqual(skipped.verdict, "skipped")
+        self.assertIsNone(skipped.evidence)
         result = build(self.project, TARGET)
         with self.assertRaises(ValueError):
             proof_report(

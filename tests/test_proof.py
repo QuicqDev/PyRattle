@@ -113,6 +113,12 @@ class ProofTests(unittest.TestCase):
                 self.assertIsNone(report.assumptions)
                 self.assertEqual(report.verdict, "indeterminate")
 
+    def test_conflicting_executable_identities(self) -> None:
+        report = self.report(replace(self.record, executable_sha256="0" * 64))
+        self.assertEqual(report.freshness, "stale")
+        self.assertIsNone(report.assumptions)
+        self.assertEqual(report.verdict, "indeterminate")
+
     def test_missing_identity_cannot_establish_freshness(self) -> None:
         for build in (
             replace(self.build, inputs_digest=None),

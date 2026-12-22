@@ -64,3 +64,47 @@ header table bounds, segment file ranges and an entry point in executable
 file data. It reads only the ELF header and a bounded program header table.
 These checks catch truncation and some malformed outputs. They cannot establish
 that the code is correct or safe to run. Compilation never runs the output.
+
+## Check input identity
+
+When you have trusted SHA-256 digests from the build that prepared the
+inputs, pass them to `compile_binary` as an optional mapping, for example
+`expected_sha256={"build/rattle": compiler_digest, "bazel-bin/library/core/core.rti": core_digest}`.
+Keys must match actual input paths, absolute or relative to the project
+root. You can include the source, compiler and each library file separately.
+Use 64 lowercase hexadecimal digits per digest. An unknown path, malformed
+digest or mismatch fails before compiler launch.
+
+Use a reviewed manifest from the producer. Generating expected digests
+from the files being checked would also accept stale or substituted files.
+Only listed files are checked. Pin all four files for each library when
+digests are available. A matching interface alone says nothing about its
+companions. Keep the inputs stable throughout compilation. These checks
+do not authenticate the digest provider, prevent concurrent changes or
+establish binary compatibility.
+
+## Run the bank integration check
+
+With the wheel installed and the pinned workspace prepared as above, run
+this command from the PyRattle checkout on Linux x86-64. The workspace
+must be writable and allow execution of temporary files.
+
+```sh
+python -I integration/compiler_run.py \
+    --root /path/to/rattle --compiler build/rattle \
+    --library-dir bazel-bin/library --allow-unproved
+```
+
+**This compiles and executes unproved code.** The harness requires the
+opt-in flag and checks the pinned bank source digest. The library directory
+must contain `<name>/<name>.rti` and companions for the seven crates above.
+Append `--sha256 build/rattle "$COMPILER_SHA256"` and repeat
+`--sha256 PATH HEX` for prepared files with independently trusted digests.
+Without those values the harness relies on you to supply the matching
+compiler and libraries.
+
+The check requires skipped proofs, a single published executable, a zero
+exit status and byte-for-byte stdout matching the pinned bank
+`expected.txt`. It removes its temporary output directory on success or
+failure. Missing inputs fail the run. The fake compiler tests run separately
+and cannot confirm a working Rattle toolchain.

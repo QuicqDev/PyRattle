@@ -99,6 +99,13 @@ class AssumptionsTests(unittest.TestCase):
         self.source.mkdir()
         self.assertEqual(collect(self.build, outputs).status, "unreadable")
 
+    def test_aliased_sidecar_is_unreadable(self) -> None:
+        outputs = self.outputs(FOREIGN.encode())
+        os.link(self.source, self.root / "alias")
+        evidence = collect(self.build, outputs)
+        self.assertEqual(evidence.status, "unreadable")
+        self.assertIsNone(evidence.assumptions)
+
     def test_explicit_build_identity(self):
         self.assertEqual(
             replace(self.build, target="//:app").executable(), self.root / "app"

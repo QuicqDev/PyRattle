@@ -37,3 +37,91 @@ proof failures, and a separate native test target.
 
 [bep]: https://github.com/bazelbuild/bazel/blob/9.3.1/src/main/java/com/google/devtools/build/lib/buildeventstream/proto/build_event_stream.proto
 [rules]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/bazel/rules.bzl#L235-L292
+
+## Exercise the external workflow
+
+Run the acceptance CLI with fixture executables on POSIX, without Bazel or
+Rattle, from the repository root. This also works with the installed wheel
+using `python -I` in place of `PYTHONPATH=src python`.
+
+```sh
+PYTHONPATH=src python -m unittest discover -s tests -p test_project_acceptance.py -v
+```
+
+**Live acceptance is pending.** For a live run use a trusted, disposable
+Linux environment meeting the [external project's requirements](external-project.md).
+Supply Bazelisk as `bazel`, an existing compatible compiler at
+`$upstream/rattle/build/rattle`, and the [prepared standard libraries](compiler.md)
+from the same build. Install the wheel first. The runner creates a fresh
+external module under the output directory and points it at that Rattle
+checkout. It uses Bazel 9.3.1, limits Bazel to two concurrent jobs and
+omits the example's optional user configuration import. Individual proof
+actions can still use many threads and substantial memory. Review system
+and home Bazel configuration, tool overrides and credentials beforehand.
+Bazel can fetch dependencies, execute code and modify caches.
+
+**Passing `--allow-unproved` authorizes both the unchecked Bazel binary
+and standalone compilation.** Even safe code can corrupt memory when
+proofs are skipped. The runner executes the native test through Bazel.
+It never launches the published binaries.
+
+```sh
+set -eu
+upstream=/absolute/path/to/anthropics-rattle
+test "$(git -C "$upstream" rev-parse HEAD)" = 3237c1496bb7566637d2bacf51c67d8c984d4e56
+manifest="$PWD/tools/external-project.sha256"
+(cd "$upstream/rattle" && sha256sum --check --strict "$manifest")
+python -I integration/project_acceptance.py \
+    --bazel "$(command -v bazel)" --rattle-root "$upstream/rattle" \
+    --libraries "$upstream/rattle/bazel-bin/library" \
+    --out "$PWD/acceptance-results" --timeout 1800 --allow-unproved
+```
+
+Choose a new output path with an existing parent. The timeout applies to
+each command. The checkout checks above cover selected source files.
+Independently record compiler provenance, host, tool versions and local
+configuration. The CLI trusts the supplied tools and libraries.
+
+The runner uses `Project.check` for each Bazel build. Without a trusted
+provenance index, the reports must leave freshness unbound and the actual
+mode unknown. Native test results must match the new invocation and a
+configured target in the recorded event stream.
+
+A zero exit requires all of these observations in sequence.
+
+- `first` and `repeat` build `//:program` from the empty main. Each needs
+  its own invocation and usable default executable. The repeat requires
+  identical path and SHA-256 plus a [Bazel action summary][bep] with zero
+  executed actions (zero can be omitted in protobuf JSON). This checks
+  local reuse. Remote cache hits count as executed. Both proof verdicts
+  must remain `indeterminate`.
+- `invalid` and `proof` require failed target completions, matching
+  invocations and build failures without published programs. The former
+  reproduces the missing colon in [upstream's syntax fixture][syntax].
+  The latter asks `main` to [prove false][claims] and requires the
+  unanswered `goal prove` diagnostic. Both reports say `failed`. The
+  diagnostics distinguish the two causes.
+- `skip` builds a separate `proved = False` target. Its explicitly
+  requested mode yields `skipped`. The report cannot independently
+  attest which actions ran.
+- `native` requires one uncached failed run, Bazel status 3 and the
+  [harness message][runner] for the named test returning an error.
+  Both the attempt and summary must be present and agree on zero cache
+  hits, including remote hits.
+- `standalone` compiles the same invalid file with proofs skipped.
+  Both compiler paths must report an error expecting a colon in that
+  file at line 1, column 18 with no code. The checks accept workspace
+  relative and absolute spellings and reconstruct stderr byte for byte.
+
+The CLI stops at the first mismatch. Each completed command has a case
+directory with `command.json` (arguments, working directory and exit
+status), raw `stdout` and `stderr`, and the Bazel event stream when
+present. Inspect `diagnostics.json` for parsed compiler fields and
+`report.json` for build or test outcomes. Launch errors and timeouts may
+leave incomplete directories. Keep the workspace and logs private.
+Events and streams can contain sensitive paths, environment values and
+untrusted text. A passing run establishes no verified proof verdict.
+
+[syntax]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/tests/errors/syntax.stderr
+[claims]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/tests/prover/claims.sh
+[runner]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/bazel/run_tests.sh
