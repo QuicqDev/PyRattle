@@ -36,3 +36,67 @@ Every call invokes Bazel. Rattle manages its own incremental cache. Python
 neither reuses trial results nor validates cached evidence. **A trial gives
 no proof verdict**, even for a selected function, a cache hit or a zero exit.
 Use a normal verified build for verification.
+
+## Compare repeated trials with empty state
+
+Opt in with `IncrementalTrials` in a trusted, disposable workspace. Each
+`compare` executes the target twice. Prepare the files below for your
+crate, including the actual dependencies, configuration and toolchain
+inputs used by Bazel. Paths are absolute or relative to the project root.
+
+```python
+from pyrattl.incremental import IncrementalTrials, TrialComparison
+
+def inspect_pair(pair: TrialComparison) -> None:
+    print(pair.repeated.target, pair.repeated.prefix, pair.input_sha256)
+    print(pair.differences, pair.diagnostics)
+    for run in (pair.repeated, pair.fresh):
+        print(run.command.returncode, run.matching_functions)
+        print(run.command.stdout, run.command.stderr)
+
+files = ["pkg/lib.rt", "dep/lib.rt", "pkg/BUILD.bazel", ".bazelrc", "tools/rattle"]
+with IncrementalTrials(project, "//pkg:lib", inputs=files) as trials:
+    inspect_pair(trials.compare(prefix="io-read"))  # seed the repeated state
+    inspect_pair(trials.compare(prefix="io-read"))  # unchanged
+    # Apply one controlled edit here, then repeat this call after each edit.
+    inspect_pair(trials.compare(prefix="io-read"))
+    inspect_pair(trials.compare(prefix="io-write"))  # change selection
+```
+
+For a live experiment, keep the session open and edit one input at a time.
+Try a source change that produces a diagnostic, undo it, then do the same
+for a dependency. Change a build setting and switch the configured
+toolchain in the disposable workspace. Repeat each selection unchanged,
+and include a prefix with no matches. Compare both raw streams and exits
+at each step. The harness itself edits no project files. Run sequentially
+with a stable environment and no concurrent writers.
+
+The pinned [Bazel run command](https://github.com/bazelbuild/bazel/blob/9.3.1/src/main/java/com/google/devtools/build/lib/runtime/commands/RunCommand.java)
+accepts `--run_env=RATTLE_DEV_STATE=<absolute directory>`. The pinned
+[development script](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/bazel/dev.bzl)
+uses this directory for its lock, logic hashes and theorem cache. One
+directory persists across selections until the context exits. Each
+fresh run starts with a separate empty directory that is removed afterwards.
+The first pair starts empty on both sides. **Fresh applies only to Rattle's
+development state.** Both runs use the same Bazel workspace, build caches,
+target and prefix. A new Python `Project` alone would leave the usual
+development cache in place.
+
+- `input_sha256` records pre-run content hashes for the declared regular
+  files and the configured Bazel executable. Both calls recheck those
+  files afterwards. Missing or unreadable inputs raise an exception.
+  The list cannot discover transitive inputs, environment changes, edits
+  reverted between reads or the compiler behind a launcher automatically.
+- `diagnostics` flags changed inputs, nonzero exits, the no-tests message,
+  unequal logic hashes and missing lock or
+  logic files. Treat such pairs as inconclusive even if both outputs agree.
+  State files can survive earlier trials and cannot attest to a cache hit
+  or a complete execution. Inspect messages such as “has no tests to prove.”
+- `differences` lists unequal exit codes, byte streams and observed match
+  information. Investigate any difference before relying on the observation.
+  Bazel progress, timing and paths can differ independently of the selected
+  functions. Equal output can hide stale internal state or identical failures.
+
+The harness never accepts cached output as evidence or supplies a proof
+verdict. The offline suite simulates a stateful tool, including deliberate
+stale reuse. Live acceptance with the pinned toolchain remains pending.

@@ -3,9 +3,9 @@
 from pathlib import Path
 from subprocess import CompletedProcess
 
-from pyrattl import Program, Project, run, run_json
+from pyrattl import Program, Project, asyncio_bridge, cli, run, run_json
 from pyrattl.build import BuildResult
-from pyrattl.incremental import IncrementalResult
+from pyrattl.incremental import IncrementalResult, IncrementalTrials, TrialComparison
 from pyrattl.proof import ProofReport
 from pyrattl.testing import TestResult
 
@@ -44,3 +44,23 @@ def workspace(
 
 def invalid_prefix(project: Project) -> None:
     project.check_incremental("//:app", prefix=42)  # ty: ignore[invalid-argument-type]
+
+
+async def asynchronous(
+    program: Path,
+) -> tuple[CompletedProcess[str], CompletedProcess[bytes], object]:
+    return (
+        await asyncio_bridge.run(program, input="hello"),
+        await asyncio_bridge.run_bytes(program, input=b"hello"),
+        await asyncio_bridge.run_json(program, {"id": 1}),
+    )
+
+
+def compare(project: Project, source: Path) -> TrialComparison:
+    with IncrementalTrials(project, "//:lib", inputs=[source]) as trials:
+        return trials.compare(prefix="io-read")
+
+
+def starter(destination: Path) -> int:
+    cli.init(destination)
+    return cli.main(["doctor"])

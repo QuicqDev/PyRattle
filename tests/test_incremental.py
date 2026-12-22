@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from pyrattl.incremental import check_incremental
+from pyrattl.incremental import IncrementalTrials, check_incremental
 from pyrattl.project import Project
 
 
@@ -100,12 +100,160 @@ sys.exit(int(Path("status").read_text()))
             (self.root / name).write_bytes(b"1")
             self.assertEqual(run("read"), expected)
         result = run("write")
-        fresh = Project(self.root, bazel=self.bazel)
-        self.assertEqual(
-            result, check_incremental(fresh, "//:lib", prefix="write").command.stdout
-        )
+        self.assertEqual(result, b"111")
         self.assertEqual(
             (self.root / "calls").read_text().splitlines(),
-            ["run //:lib.dev -- --only read"] * 5
-            + ["run //:lib.dev -- --only write"] * 2,
+            ["run //:lib.dev -- --only read"] * 5 + ["run //:lib.dev -- --only write"],
         )
+
+
+@unittest.skipUnless(os.name == "posix", "fake Bazel uses a shebang")
+class ComparisonTests(unittest.TestCase):
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.bazel = self.root / "fake bazel"
+        self.bazel.write_text(
+            f"#!{sys.executable}\n"
+            r"""
+import sys
+from pathlib import Path
+
+run, option, target, separator, only, prefix = sys.argv[1:]
+assert (run, target, separator, only) == ("run", "//:lib.dev", "--", "--only")
+assert option.startswith("--run_env=RATTLE_DEV_STATE=")
+state = Path(option.split("=", 2)[2])
+assert state.is_absolute() and state.is_dir()
+cache = state / "theorem.cache"
+with open("calls", "a") as calls:
+    print(state, int(cache.exists()), sep="|", file=calls)
+mode = Path("mode").read_text()
+if mode != "partial":
+    (state / "lock").touch()
+    stale_logic = mode == "logic" and cache.exists()
+    (state / "logic").write_bytes(b"old" if stale_logic else b"hashes")
+if mode == "no-tests":
+    print("lib has no tests to prove.")
+    sys.exit(0)
+current = prefix.encode() + b":" + b"".join(
+    Path(name).read_bytes() for name in ("source", "dependency", "config", "tool")
+)
+if not cache.exists() or mode != "stale" and cache.read_bytes() != current:
+    cache.write_bytes(current)
+value = cache.read_bytes()
+if mode == "edit":
+    Path("source").write_bytes(b"x")
+if value.startswith(b"lost:"):
+    sys.stderr.buffer.write(b"error: no function's name starts with `lost`\n")
+    sys.exit(1)
+sys.stdout.buffer.write(value)
+sys.stderr.buffer.write(b"\xffdiagnostic\n")
+"""
+        )
+        self.bazel.chmod(0o700)
+        self.inputs = ("source", "dependency", "config", "tool")
+        for name in self.inputs:
+            (self.root / name).write_bytes(b"0")
+        self.mode = self.root / "mode"
+        self.mode.write_text("normal")
+        self.project = Project(self.root, bazel=self.bazel)
+        self.session = IncrementalTrials(self.project, "//:lib", inputs=self.inputs)
+
+    def test_unchanged_edits_and_selection_against_empty_state(self) -> None:
+        with self.session as trials:
+            first = trials.compare(prefix="read")
+            self.assertEqual(first.repeated.command.stdout, b"read:0000")
+            self.assertEqual(first.differences, ())
+            again = trials.compare(prefix="read")
+            self.assertEqual(again.input_sha256, first.input_sha256)
+            self.assertEqual(again.differences, ())
+            previous = again
+            for name, expected in zip(
+                self.inputs, (b"1000", b"1100", b"1110", b"1111"), strict=True
+            ):
+                (self.root / name).write_bytes(b"1")
+                pair = trials.compare(prefix="read")
+                self.assertNotEqual(pair.input_sha256, previous.input_sha256)
+                self.assertEqual(pair.repeated.command.stdout, b"read:" + expected)
+                self.assertEqual(pair.fresh.command.stderr, b"\xffdiagnostic\n")
+                self.assertEqual(pair.differences, ())
+                self.assertEqual(pair.diagnostics, ())
+                previous = pair
+            self.bazel.write_bytes(self.bazel.read_bytes() + b"\n# updated launcher\n")
+            changed = trials.compare(prefix="read")
+            self.assertNotEqual(changed.input_sha256, previous.input_sha256)
+            self.assertEqual(changed.differences, ())
+            selected = trials.compare(prefix="write")
+            self.assertEqual(selected.repeated.command.stdout, b"write:1111")
+            self.assertEqual(selected.fresh.prefix, "write")
+            self.assertIsNone(selected.fresh.matching_functions)
+            self.assertEqual(selected.differences, ())
+            calls = (self.root / "calls").read_text().splitlines()
+            paths = [Path(line.split("|")[0]) for line in calls]
+            self.assertEqual(len(calls), 16)
+            self.assertEqual(len(set(paths[::2])), 1)
+            self.assertEqual([line[-1] for line in calls], ["0", "0"] + ["1", "0"] * 7)
+            self.assertTrue(paths[0].exists())
+            self.assertTrue(all(not path.exists() for path in paths[1::2]))
+        self.assertFalse(paths[0].exists())
+
+    def test_stale_output_and_no_match_are_visible(self) -> None:
+        with self.session as trials:
+            trials.compare(prefix="read")
+            self.mode.write_text("stale")
+            (self.root / "dependency").write_bytes(b"1")
+            pair = trials.compare(prefix="read")
+            self.assertEqual(pair.differences, ("stdout",))
+            self.assertEqual(pair.repeated.command.stdout, b"read:0000")
+            self.assertEqual(pair.fresh.command.stdout, b"read:0100")
+            lost = trials.compare(prefix="lost")
+            self.assertEqual(
+                lost.differences,
+                ("returncode", "stdout", "stderr", "matching_functions"),
+            )
+            self.assertEqual(lost.fresh.matching_functions, ())
+            self.assertIsNone(lost.repeated.matching_functions)
+            self.assertEqual(lost.diagnostics, ("fresh: exit 1",))
+            self.mode.write_text("normal")
+            both = trials.compare(prefix="lost")
+            self.assertEqual(both.differences, ())
+            self.assertEqual(both.diagnostics, ("repeated: exit 1", "fresh: exit 1"))
+
+    def test_partial_state_and_input_drift_even_when_streams_agree(self) -> None:
+        with self.session as trials:
+            self.mode.write_text("partial")
+            partial = trials.compare(prefix="read")
+            self.assertEqual(partial.differences, ())
+            self.assertEqual(len(partial.diagnostics), 2)
+            self.assertIn("missing .dev state", partial.diagnostics[0])
+            self.mode.write_text("edit")
+            drift = trials.compare(prefix="read")
+            self.assertIn("input changed", drift.diagnostics[0])
+            self.assertIn("source", drift.diagnostics[0])
+
+    def test_equal_output_can_hide_logic_mismatch_or_no_tests(self) -> None:
+        with self.session as trials:
+            trials.compare(prefix="read")
+            self.mode.write_text("logic")
+            pair = trials.compare(prefix="read")
+            self.assertEqual(pair.differences, ())
+            self.assertIn("logic hashes differ", pair.diagnostics[0])
+            self.mode.write_text("no-tests")
+            empty = trials.compare(prefix="read")
+            self.assertEqual(empty.differences, ())
+            self.assertEqual(len(empty.diagnostics), 2)
+            self.assertIn("no tests to prove", empty.diagnostics[0])
+
+    def test_requires_session_selection_and_readable_inputs(self) -> None:
+        with self.assertRaises(RuntimeError):
+            self.session.compare(prefix="read")
+        with self.assertRaises(ValueError):
+            IncrementalTrials(self.project, "//:lib", inputs=[])
+        with self.session as trials:
+            with self.assertRaises(ValueError):
+                trials.compare(prefix="--all")
+            (self.root / "source").unlink()
+            with self.assertRaises(ValueError):
+                trials.compare(prefix="read")
+        self.assertFalse((self.root / "calls").exists())
