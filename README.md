@@ -1,9 +1,9 @@
-# py-rattle-bridge
+# pyrattl
 
 Call a compiled [Rattle](https://github.com/anthropics/rattle) executable from Python.
 Each call starts a process. There are no third-party runtime dependencies.
 
-    python -m pip install py-rattle-bridge
+    python -m pip install pyrattl
 
 ## Text
 
@@ -11,7 +11,7 @@ Build your program separately using the [Rattle guide](https://github.com/anthro
 Run Python in an environment that can execute the resulting binary, such as x86-64 Linux or a compatible WSL distribution.
 
 ~~~python
-from py_rattle import run
+from pyrattl import run
 
 result = run("./hello_rattle", "Alice", timeout=5)
 print(result.stdout)
@@ -28,7 +28,7 @@ For a program that reads one JSON line from stdin and writes one JSON document
 to stdout, send diagnostics to stderr and call it like this.
 
 ~~~python
-from py_rattle import run_json
+from pyrattl import run_json
 
 answer = run_json("./sort_numbers", {"values": [3, 1, 2]}, timeout=5)
 ~~~
@@ -37,7 +37,7 @@ The example executables are supplied by the caller. To try the bridge immediatel
 on Linux, use an echo program.
 
 ~~~python
-from py_rattle import run_json
+from pyrattl import run_json
 
 assert run_json("/bin/cat", {"value": 42}) == {"value": 42}
 ~~~

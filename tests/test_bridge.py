@@ -4,7 +4,7 @@ import sys
 import unittest
 from pathlib import Path
 
-from py_rattle import run, run_json
+from pyrattl import run, run_json
 
 
 class BridgeTests(unittest.TestCase):

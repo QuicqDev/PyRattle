@@ -3,7 +3,7 @@ requires = ["hatchling>=1.26"]
 build-backend = "hatchling.build"
 
 [project]
-name = "py-rattle-bridge"
+name = "pyrattl"
 version = "0.0.1"
 description = "Run compiled Rattle programs from Python using text or JSON over standard I/O"
 readme = "README.md"
@@ -15,4 +15,4 @@ Repository = "https://github.com/QuicqDev/py-rattle"
 Issues = "https://github.com/QuicqDev/py-rattle/issues"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/py_rattle"]
+packages = ["src/pyrattl"]
