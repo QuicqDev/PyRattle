@@ -81,8 +81,12 @@ and relevant examples against the installed wheel.
 The offline checker reads the wheel without importing it. It requires the
 pinned builder's metadata format, URLs, Python floor, no runtime requirements,
 pure Python tag, matching README, package sources, typing marker and license,
-and complete SHA-256 RECORD entries. For the CLI layout it also checks
-the six files under `pyrattl/_template` against `templates/starter`. It rejects extra or duplicate files
+and complete SHA-256 RECORD entries. When the checkout includes
+`src/pyrattl/cli.py`, the checker compares the six files under
+`pyrattl/_template` with `templates/starter` and requires the pinned builder's
+exact `entry_points.txt` with only `pyrattl = pyrattl.cli:main` under
+`[console_scripts]`. Without that module, the wheel must omit
+`entry_points.txt`. The checker rejects extra or duplicate files
 and limits compressed and expanded sizes to 16 MiB each. Review policy
 changes when changing the builder or adding package data. For a **0.0.1
 rehearsal only**, pass `--version 0.0.1` with that wheel. The checker takes
