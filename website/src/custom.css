@@ -97,12 +97,54 @@
   color: var(--ifm-color-primary);
   margin-bottom: 0.7rem;
 }
-.home-intro p:last-child {
+.home-intro p:not(.home-label) {
   font-size: clamp(1.15rem, 2vw, 1.4rem);
   line-height: 1.5;
   max-width: 39ch;
   margin: 0;
   text-wrap: pretty;
+}
+.guide-finder {
+  margin-top: 1.5rem;
+  max-width: 30rem;
+}
+.guide-finder label,
+.guide-finder a {
+  font-weight: 600;
+}
+.guide-finder input {
+  display: block;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  margin: 0.4rem 0 0.65rem;
+  border: 1px solid var(--ifm-menu-color);
+  border-radius: 0.65rem;
+  font: inherit;
+  color: inherit;
+  background: var(--path-surface);
+}
+.guide-finder input::placeholder {
+  color: var(--ifm-menu-color);
+}
+.guide-finder ul {
+  list-style: none;
+  padding: 6px;
+  margin: 0 0 0.5rem;
+  max-height: 16rem;
+  overflow: auto;
+}
+.guide-finder li a {
+  display: block;
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--page-rule);
+}
+.guide-finder li a:is(:hover, :focus-visible) {
+  background: var(--path-accent);
+}
+.guide-finder small {
+  display: block;
+  color: var(--ifm-menu-color);
+  font-weight: 400;
 }
 .bridge-diagram {
   width: 100%;

@@ -1,4 +1,5 @@
 import React from 'react';
+import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import Layout from '@theme/Layout';
 import Link from '@docusaurus/Link';
 import useBaseUrl from '@docusaurus/useBaseUrl';
@@ -34,6 +35,48 @@ const shortcuts = [
   ['Troubleshoot errors', 'troubleshooting'],
 ];
 
+function GuideFinder() {
+  const {siteConfig: {customFields: {guideIndex}}} = useDocusaurusContext();
+  const [query, setQuery] = React.useState('');
+  const terms = query.trim().toLowerCase().split(/\s+/);
+  const matches = [];
+  const headingMatches = [];
+  if (query.trim()) {
+    for (const guide of guideIndex) {
+      const {title, slug, category, headings} = guide;
+      const label = `${title} ${slug} ${category}`.toLowerCase();
+      const text = `${label} ${headings.join(' ').toLowerCase()}`;
+      if (terms.every(term => label.includes(term))) matches.push(guide);
+      else if (terms.every(term => text.includes(term))) headingMatches.push(guide);
+    }
+    matches.push(...headingMatches);
+  }
+
+  return (
+    <div className="guide-finder" role="search" aria-label="Guides">
+      <label htmlFor="guide-query">Find a guide</label>
+      <input id="guide-query" type="search" placeholder="Try JSON, asyncio or support"
+        value={query} onChange={event => setQuery(event.target.value)}
+        onKeyDown={event => { if (event.key === 'Escape') setQuery(''); }} />
+      <div role="status">
+        {query.trim() && (matches.length
+          ? `${matches.length} ${matches.length === 1 ? 'guide' : 'guides'}`
+          : 'No matching guides. Try a different title, category or heading.')}
+      </div>
+      {matches.length > 0 && (
+        <ul>
+          {matches.map(({title, slug, category}) => (
+            <li key={slug}>
+              <Link to={`/docs/${slug}/`}>{title}<small>{category}</small></Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <a href={useBaseUrl('/api/')}>Search the API by revision <span aria-hidden="true">→</span></a>
+    </div>
+  );
+}
+
 function BridgeDiagram() {
   return (
     <svg className="bridge-diagram" viewBox="0 0 400 170" aria-hidden="true">
@@ -68,6 +111,7 @@ export default function Home() {
             <p className="home-label">Documentation</p>
             <h1>PyRattle</h1>
             <p>Run a compiled Rattle program from Python. Send text or JSON and read the reply.</p>
+            <GuideFinder />
           </div>
           <BridgeDiagram />
         </header>
