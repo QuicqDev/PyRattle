@@ -2,7 +2,7 @@
 
 If you already have a compiled program, install only the Python bridge.
 Installing PyRattle does not install a compiler or build a Rattle program.
-Version 0.1.0 can [invoke tools you supply](project.md).
+Version 0.1.1 can [invoke tools you supply](project.md).
 Running a program gives it your permissions. Use trusted files.
 
 ## Install and check the bridge
@@ -19,20 +19,20 @@ python -m venv .venv-release
 .venv-release/bin/python -I scripts/check_install.py
 ```
 
-For the **published 0.1.0 release**, use a fresh environment and the
+For the **published 0.1.1 release**, use a fresh environment and the
 [reviewed wheel](release-readiness.md#inspect-the-exact-distributions).
 Verify its SHA-256 against the approved build summary first.
 The `--checkout` flag checks additional APIs in the installed package.
 
 ```sh
 python -m venv .venv
-.venv/bin/python -m pip install --no-index --no-deps dist/pyrattl-0.1.0-py3-none-any.whl
+.venv/bin/python -m pip install --no-index --no-deps dist/pyrattl-0.1.1-py3-none-any.whl
 .venv/bin/python -m pip check
 .venv/bin/python -I scripts/check_install.py --checkout
 ```
 
 For development, replace the wheel install with `.venv/bin/python -m pip install .`.
-After publication, use `.venv/bin/python -m pip install pyrattl==0.1.0` in a
+After publication, use `.venv/bin/python -m pip install pyrattl==0.1.1` in a
 fresh environment. Pip may fetch releases or build dependencies. The local
 wheel install and checks work offline.
 Expect the installed version and module path, then successful text and
@@ -56,7 +56,7 @@ For a stricter [integration check](integration.md), run
 `python -I integration/run.py --required --cat /absolute/path/to/rattle-cat`
 with the installed package. Supply the echo program, never the compiler.
 
-If you need to **locate a compiler**, use the 0.1.0 installation.
+If you need to **locate a compiler**, use the 0.1.1 installation.
 Replace the path with your existing executable.
 
 ```sh
