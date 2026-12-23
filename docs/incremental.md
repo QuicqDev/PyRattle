@@ -88,8 +88,10 @@ development cache in place.
   The list cannot discover transitive inputs, environment changes, edits
   reverted between reads or the compiler behind a launcher automatically.
 - `diagnostics` flags changed inputs, nonzero exits, the no-tests message,
-  unequal logic hashes and missing lock or
-  logic files. Treat such pairs as inconclusive even if both outputs agree.
+  unequal logic hashes, missing locks and missing or empty logic files.
+  It also flags a missing or empty `theorem.cache` after a successful trial
+  with tests, following the upstream regression test. Treat flagged pairs
+  as inconclusive even if both outputs agree.
   State files can survive earlier trials and cannot attest to a cache hit
   or a complete execution. Inspect messages such as “has no tests to prove.”
 - `differences` lists unequal exit codes, byte streams and observed match
@@ -100,3 +102,38 @@ development cache in place.
 The harness never accepts cached output as evidence or supplies a proof
 verdict. The offline suite simulates a stateful tool, including deliberate
 stale reuse. Live acceptance with the pinned toolchain remains pending.
+
+## Run the pinned comparison
+
+Use a **disposable writable copy** of the pinned upstream tree with
+`rattle/build/rattle` prepared, Bazel 9.3.1, and the PyRattle wheel installed.
+Run from this checkout. Choose a new report directory outside the workspace.
+
+```sh
+python -I integration/incremental_run.py \
+    --root /scratch/upstream/rattle --bazel /opt/bin/bazel \
+    --report /scratch/trials
+```
+
+The script creates temporary packages modeled on the pinned
+[development test](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/tests/prover/dev/check.sh).
+It runs 11 pairs sequentially. After two unchanged selections, a bad body
+must produce a diagnostic for `same`. Selecting `sample` excludes that body,
+while `sa` includes both candidates. After restoration, a changed dependency
+contract must also cause a diagnostic in `same`. The remaining pairs restore
+the dependency, change `needs_type_depth`, request an absent prefix and
+return to `same`. Add `--alternate-compiler /path/to/second/rattle` for a
+twelfth pair using the Bazel `//bazel:rattle` label flag. This requires a
+distinct compatible compiler. Without one, the toolchain change is skipped.
+Bazel may build substantial prerequisites and retain its own outputs.
+
+Each step writes raw streams and `comparison.json` before checking the pair.
+Review raw differences even on success. The script compares stdout, exits,
+match information and stderr from the first Rattle `error:` or `note:`
+header onward, allowing Bazel progress to vary. A successful trial must
+have no error header, and an expected failure must include one.
+Unexpected failures, missing state, input drift and mismatches stop the run.
+The recorded digests cover
+the fixture, launchers, compiler inputs and selected Bazel files. Keep the
+rest of the workspace and environment fixed. No trial establishes coverage,
+a cache hit or a proof verdict.

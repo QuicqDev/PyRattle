@@ -3,10 +3,13 @@
 import argparse
 import io
 import json
+import os
 import re
 import runpy
+import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
@@ -56,7 +59,7 @@ def python_fixture(serve: Serve) -> Fixture:
     return run
 
 
-def executable_fixture(command: Sequence[str]) -> Fixture:
+def executable_fixture(command: Sequence[str], *, show_reads: bool = False) -> Fixture:
     """Linux only. Verify the child's read(0, ...) lengths including EOF."""
 
     def run(chunks: Chunks) -> Result:
@@ -81,9 +84,19 @@ def executable_fixture(command: Sequence[str]) -> Fixture:
                 for line in trace.read_text().splitlines()
                 if (match := re.fullmatch(r"read\(0, .*\)\s+= (\d+)", line))
             ]
-            if sizes != [*map(len, chunks), 0]:
+            expected = [*map(len, chunks), 0]
+            if sizes != expected:
                 raise AssertionError(
-                    f"unexpected stdin reads {sizes}, stderr {process.stderr!r}"
+                    f"unexpected stdin reads {sizes}, expected {expected} for {chunks!r}, "
+                    f"exit {process.returncode}, stderr {process.stderr!r}"
+                )
+            if process.stderr:
+                raise AssertionError(
+                    f"unexpected stderr for {chunks!r}: {process.stderr!r}"
+                )
+            if show_reads:
+                print(
+                    f"stdin={b''.join(chunks)!r} reads={sizes} exit={process.returncode}"
                 )
             return process.stdout, process.returncode
 
@@ -121,18 +134,39 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--protocol", type=Path, required=True)
     parser.add_argument("--rattle", type=Path)
+    parser.add_argument(
+        "--show-reads",
+        action="store_true",
+        help="log verified stdin read sizes and exits",
+    )
     args = parser.parse_args()
+    if args.show_reads and not args.rattle:
+        parser.error("--show-reads requires --rattle")
+    if args.rattle:
+        if not (
+            args.rattle.is_absolute()
+            and args.rattle.is_file()
+            and os.access(args.rattle, os.X_OK)
+        ):
+            parser.error("--rattle requires an absolute path to an executable file")
+        if sys.platform != "linux" or not shutil.which("strace"):
+            parser.error("--rattle requires Linux and strace on PATH")
     serve = runpy.run_path(str(args.protocol / "reference.py"))["serve"]
     fixtures = {"Python": python_fixture(cast(Serve, serve))}
     if args.rattle:
-        fixtures["Rattle"] = executable_fixture([str(args.rattle.resolve())])
-    cases = list(probes())
+        fixtures["Rattle"] = executable_fixture(
+            [str(args.rattle)], show_reads=args.show_reads
+        )
+    cases: list[tuple[bytes, Result]] = []
     for row in json.loads(
         (args.protocol / "fixtures.json").read_text(encoding="utf-8")
     ):
         data = row["stdin"].encode()
         if len(data) <= 128 and json.loads(row["stdout"])[1] == "ok":
             cases.append((data, (row["stdout"].encode(), row["exit"])))
+    if not cases:
+        parser.error("no short successful requests in fixtures.json")
+    cases.extend(probes())
     for name, fixture in fixtures.items():
         for data, expected in cases:
             check(fixture, data, expected)

@@ -16,6 +16,23 @@ and libraries prepared separately from the Rattle workspace with
 bazel build --output_groups=code //library/{core,os,access,heap,global,alloc,std}
 ```
 
+Use Bash brace expansion for the command above. The pinned
+[code output group](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/bazel/rules.bzl)
+includes each interface and its code generation files. Its standard
+library `.rts` files link to optimized `.rto` objects. When moving the
+28 inputs to a separate directory, dereference those links. Set `prepared`
+to a new absolute directory before copying.
+
+```bash
+: "${prepared:?Set prepared to a new absolute directory}"
+for crate in core os access heap global alloc std; do
+    mkdir -p "$prepared/$crate"
+    cp -L "bazel-bin/library/$crate/$crate".{rti,rtc,rts,rtg} "$prepared/$crate/"
+done
+```
+
+Supply that directory to `--library-dir` below. Keep the matching compiler with it.
+
 The Python call never runs Bazel, bootstraps tools, or discovers dependencies.
 Supply the full ordered mapping of prepared standard libraries, including
 transitive dependencies. Rattle gives these crates special privileges, such
@@ -86,8 +103,11 @@ establish binary compatibility.
 ## Run the bank integration check
 
 With the wheel installed and the pinned workspace prepared as above, run
-this command from the PyRattle checkout on Linux x86-64. The workspace
-must be writable and allow execution of temporary files.
+this command from the PyRattle checkout on Linux x86-64. By default the
+harness creates its temporary directory in the workspace.
+For a read-only source tree, pass `--scratch-dir /absolute/writable/path`.
+The scratch filesystem must allow execution and hard links. The compiler
+still runs with the project root as its working directory.
 
 ```sh
 python -I integration/compiler_run.py \
