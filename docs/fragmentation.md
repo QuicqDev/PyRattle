@@ -14,19 +14,27 @@ the executable adapter with a Python child and checks for packet truncation.
 
 ## Run against the shared fixtures
 
-With [#23](https://github.com/QuicqDev/PyRattle/issues/23) available, point
-`--protocol` at its directory containing `reference.py` and `fixtures.json`.
+The checked-in [protocol directory](../protocol) contains the #23
+`reference.py` and `fixtures.json`. Use the same absolute path to the
+[verified byte-count executable](protocol.md#replay-the-same-cases)
+as the [typed adapter](adapter.md).
 Use only trusted files. The command runs Python code from that directory.
-Add a trusted compiled v1 Rattle executable to check both implementations.
 
 ```sh
 python -I protocol/fragmentation/check.py --protocol protocol
-python -I protocol/fragmentation/check.py --protocol protocol --rattle /absolute/path/to/v1
+python -I protocol/fragmentation/check.py --protocol protocol --rattle "${binary:?}" --show-reads
 ```
 
 The first command reports Rattle as skipped. The second requires Linux,
 strace with permission to trace the child, and a single process reading
 stdin with `read(0, ...)`. Each executable run has a five-second timeout.
+Save the command output and check the exit status. With `--show-reads`
+each traced run prints its input bytes, observed read sizes including EOF,
+and exit status. For example, `reads=[5, 10, 0]` means two reads followed
+by EOF. A partial log does not establish success. Require both final
+summaries (13 probes per implementation with the current fixtures), zero
+exit and empty child stderr. A missing tracer, blocked tracing, unexpected
+read lengths or missing short successful shared cases fail the run.
 Live validation against the compiled Rattle fixture remains outstanding.
 
 ## What the checks establish

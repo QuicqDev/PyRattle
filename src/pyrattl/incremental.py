@@ -157,10 +157,25 @@ class IncrementalTrials:
             result = _run_trial(self._project, self._target, prefix, state)
             if result.command.returncode:
                 diagnostics.append(f"{label}: exit {result.command.returncode}")
-            if result.command.stdout.rstrip().endswith(b" has no tests to prove."):
+            no_tests = result.command.stdout.rstrip().endswith(
+                b" has no tests to prove."
+            )
+            if no_tests:
                 diagnostics.append(f"{label}: .dev reported no tests to prove")
-            if not (state / "lock").is_file() or not (state / "logic").is_file():
+            logic = state / "logic"
+            if (
+                not (state / "lock").is_file()
+                or not logic.is_file()
+                or not logic.stat().st_size
+            ):
                 diagnostics.append(f"{label}: missing .dev state markers")
+            cache = state / "theorem.cache"
+            if (
+                not result.command.returncode
+                and not no_tests
+                and not (cache.is_dir() and any(cache.iterdir()))
+            ):
+                diagnostics.append(f"{label}: missing or empty .dev theorem cache")
             for path, digest in inputs:
                 if _digest(path) != digest:
                     diagnostics.append(

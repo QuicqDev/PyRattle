@@ -293,7 +293,12 @@ class CompilerTests(unittest.TestCase):
         ):
             harness.main()
         self.assertEqual(missing.exception.code, 2)
-        args.append("--allow-unproved")
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        args.extend(["--allow-unproved", "--scratch-dir", scratch.name])
+        std = self.root / "libs/std"
+        (std / "std.rts").rename(std / "std.rto")
+        (std / "std.rts").symlink_to("std.rto")
         with patch.object(sys, "argv", args), redirect_stdout(io.StringIO()) as report:
             with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
                 harness.main()
@@ -308,6 +313,8 @@ class CompilerTests(unittest.TestCase):
         self.assertIn("proofs skipped", report.getvalue())
         command = json.loads(self.log.read_text())
         self.assertEqual(command[1:5], ["build", "--unproved", "--crate-name", "bank"])
+        self.assertEqual(Path(command[6]).parents[2], Path(scratch.name).resolve())
+        self.assertEqual(list(Path(scratch.name).iterdir()), [])
         self.assertEqual(command[8], names)
         self.assertEqual(command[-1], f"bank={bank},core,std")
         self.assertEqual(set(self.root.iterdir()), before | {self.log})

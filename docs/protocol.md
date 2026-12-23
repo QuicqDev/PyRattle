@@ -79,8 +79,10 @@ There is no functional correctness proof.
 
 For a build in an already prepared upstream workspace, set `module` to
 its absolute `rattle/` directory as in the [word count guide](../examples/word_count/README.md).
-Use a fresh destination and run from the PyRattle root. These commands are
-untested. Run only a trusted executable.
+Use a writable disposable build checkout with a fresh destination. Run from
+the PyRattle root. The [build target](../protocol/BUILD.bazel) uses the
+pinned [binary rule][binary] with its default `src/main.rt` entry point.
+These build commands are untested.
 
 ```sh
 set -e
@@ -88,11 +90,26 @@ dest="${module:?}/examples/byte_count"
 mkdir "$dest"
 mkdir "$dest/src"
 cp protocol/main.rt "$dest/src/main.rt"
-sed 's/word_count/byte_count/g' examples/word_count/BUILD.bazel > "$dest/BUILD.bazel"
-(cd "$module" && bazel build //examples/byte_count:byte_count)
-binary="$module/bazel-bin/examples/byte_count/byte_count"
-python -I tests/test_protocol.py --binary "$binary"
+cp protocol/BUILD.bazel "$dest/BUILD.bazel"
+sha256sum "$dest/BUILD.bazel" "$dest/src/main.rt" protocol/fixtures.json protocol/reference.py
+(cd "$module" && bazel build --announce_rc //examples/byte_count:byte_count)
+bin=$(cd "$module" && bazel info bazel-bin)
+binary="$bin/examples/byte_count/byte_count"
+test -x "$binary"
+sha256sum "$binary"
+```
+
+Use the same verified artifact for [all three live checks](live-validation.md).
+In the isolated execution environment set `binary` to its trusted absolute
+path and run from the reviewed PyRattle root with the wheel installed.
+
+```bash
+set -e
+python -I tests/test_protocol.py --binary "${binary:?}"
+python -I tests/test_adapter.py --binary "$binary"
+python -I protocol/fragmentation/check.py --protocol protocol --rattle "$binary" --show-reads
 ```
 
 [stdin]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/library/std/src/io/input.rt
 [read]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/library/std/src/io/read.rt
+[binary]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/bazel/rules.bzl#L463-L480

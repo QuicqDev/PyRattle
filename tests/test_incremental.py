@@ -125,7 +125,9 @@ assert (run, target, separator, only) == ("run", "//:lib.dev", "--", "--only")
 assert option.startswith("--run_env=RATTLE_DEV_STATE=")
 state = Path(option.split("=", 2)[2])
 assert state.is_absolute() and state.is_dir()
-cache = state / "theorem.cache"
+folder = state / "theorem.cache"
+folder.mkdir(exist_ok=True)
+cache = folder / "entry"
 with open("calls", "a") as calls:
     print(state, int(cache.exists()), sep="|", file=calls)
 mode = Path("mode").read_text()
@@ -142,6 +144,8 @@ current = prefix.encode() + b":" + b"".join(
 if not cache.exists() or mode != "stale" and cache.read_bytes() != current:
     cache.write_bytes(current)
 value = cache.read_bytes()
+if mode == "empty":
+    cache.unlink()
 if mode == "edit":
     Path("source").write_bytes(b"x")
 if value.startswith(b"lost:"):
@@ -227,6 +231,10 @@ sys.stderr.buffer.write(b"\xffdiagnostic\n")
             self.assertEqual(partial.differences, ())
             self.assertEqual(len(partial.diagnostics), 2)
             self.assertIn("missing .dev state", partial.diagnostics[0])
+            self.mode.write_text("empty")
+            empty = trials.compare(prefix="read")
+            self.assertEqual(len(empty.diagnostics), 2)
+            self.assertIn("empty .dev theorem cache", empty.diagnostics[0])
             self.mode.write_text("edit")
             drift = trials.compare(prefix="read")
             self.assertIn("input changed", drift.diagnostics[0])
@@ -257,3 +265,85 @@ sys.stderr.buffer.write(b"\xffdiagnostic\n")
             with self.assertRaises(ValueError):
                 trials.compare(prefix="read")
         self.assertFalse((self.root / "calls").exists())
+
+
+@unittest.skipUnless(os.name == "posix", "fake Bazel uses a shebang")
+class IntegrationTests(unittest.TestCase):
+    def test_matrix_and_diagnostic_mismatch(self) -> None:
+        import json
+        import runpy
+        from contextlib import redirect_stdout
+        from io import StringIO
+
+        script = Path(__file__).resolve().parents[1] / "integration/incremental_run.py"
+        run = runpy.run_path(str(script))["run"]
+        with tempfile.TemporaryDirectory() as directory, redirect_stdout(StringIO()):
+            root = Path(directory)
+            for name in (
+                "build/rattle",
+                "bazel/dev.bzl",
+                ".bazelrc",
+                "tests/prover/dev/proofs/Lib.antt",
+            ):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"fixture")
+            alternate = root / "alternate"
+            alternate.write_bytes(b"other")
+            bazel = root / "fake bazel"
+            bazel.write_text(
+                f"#!{sys.executable}\n"
+                r"""
+import sys
+from pathlib import Path
+
+args = sys.argv[1:]
+assert args.pop(0) == "run"
+if args[0].startswith("--//bazel:rattle="):
+    tool = args.pop(0).split("=//")[1].split(":")[0]
+    assert (Path(tool) / "input").read_bytes() == b"other"
+    Path("switched").touch()
+option, target, separator, only, prefix = args
+assert (separator, only) == ("--", "--only")
+package = Path(target[2:].split(":")[0])
+state = Path(option.split("=", 2)[2])
+(state / "lock").touch()
+(state / "logic").write_bytes(b"hashes")
+cache = state / "theorem.cache"
+cache.mkdir(exist_ok=True)
+(cache / "entry").touch()
+print("INFO: " + str(state), file=sys.stderr)
+if prefix == "absent":
+    print("error: no function's name starts with `absent`", file=sys.stderr)
+    sys.exit(1)
+if prefix != "sample" and any(
+    "{ 2 }" in (path / "src/lib.rt").read_text() for path in (package, package / "dep")
+):
+    print("error: `same` has goals", file=sys.stderr)
+    if Path("stale").exists() and state.name == "repeated":
+        print("stale detail", file=sys.stderr)
+    sys.exit(1)
+if Path("false-success").exists():
+    print("error: unexpected diagnostic", file=sys.stderr)
+print(f"edited passes its trial, given --only {prefix}.")
+"""
+            )
+            bazel.chmod(0o700)
+            report = root / "report"
+            run(root, bazel, report, alternate)
+            self.assertTrue((root / "switched").exists())
+            self.assertEqual(len(list(report.iterdir())), 12)
+            missing = json.loads((report / "missing/comparison.json").read_text())
+            self.assertEqual(missing["fresh"]["matching_functions"], [])
+            self.assertEqual(missing["differences"], ["stderr"])
+            (root / "stale").touch()
+            with self.assertRaisesRegex(RuntimeError, "Unexpected trial diagnostics"):
+                run(root, bazel, root / "failed", None)
+            self.assertIn(
+                b"stale detail", (root / "failed/source/repeated.stderr").read_bytes()
+            )
+            (root / "false-success").touch()
+            with self.assertRaisesRegex(RuntimeError, "Unexpected trial diagnostics"):
+                run(root, bazel, root / "unexpected", None)
+            self.assertTrue((root / "unexpected/seed/comparison.json").is_file())
+            self.assertEqual(list(root.glob("pyrattl_*")), [])

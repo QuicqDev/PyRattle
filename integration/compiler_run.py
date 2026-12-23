@@ -1,6 +1,7 @@
 """Compile and execute the pinned bank example with trusted, prepared inputs."""
 
 import argparse
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -28,6 +29,11 @@ def main() -> int:
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--compiler", required=True, type=Path)
     parser.add_argument("--library-dir", required=True, type=Path)
+    parser.add_argument(
+        "--scratch-dir",
+        type=Path,
+        help="existing executable filesystem for bank output",
+    )
     parser.add_argument("--sha256", nargs=2, action="append", metavar=("PATH", "HEX"))
     parser.add_argument(
         "--allow-unproved",
@@ -45,7 +51,10 @@ def main() -> int:
             parser.error(f"Duplicate digest for {path}")
         expected[path] = digest
 
-    with tempfile.TemporaryDirectory(dir=project.root) as directory:
+    scratch = (
+        args.scratch_dir.resolve(strict=True) if args.scratch_dir else project.root
+    )
+    with tempfile.TemporaryDirectory(dir=scratch) as directory:
         output = Path(directory) / "bank"
         try:
             result = compile_binary(
@@ -59,9 +68,11 @@ def main() -> int:
                 expected_sha256=expected,
             )
         except CompileError as exc:
+            print(shlex.join(exc.command.argv), file=sys.stderr, flush=True)
             sys.stderr.buffer.write(exc.command.stdout)
             sys.stderr.buffer.write(exc.command.stderr)
             raise
+        print(shlex.join(result.command.argv), flush=True)
         if result.proofs_skipped is not True:
             raise RuntimeError("Expected skipped proofs")
         print("Bank compiled with all proofs skipped.", flush=True)
