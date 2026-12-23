@@ -1,17 +1,20 @@
 # PyRattle support matrix and API review
 
-**Proposed support scope, pending maintainer confirmation.** This review
-records evidence for `a2ea25b`. It establishes no maintenance guarantee.
+**The Python bridge supports CPython 3.10–3.15 on Ubuntu 24.04 x86-64.**
+The maintainer approved this scope on 2026-12-23. You can use the bridge
+without installing Rattle. See the [compatibility policy](compatibility.md)
+for release lifetimes.
 
-Use **CPython 3.10–3.15 on Ubuntu 24.04 x86-64** for the CI-tested
-checkout. You can use the Python bridge without installing Rattle.
-Running a native program also requires a host that can execute that binary.
+**Native Rattle support is pending.** The pinned compiler must build and
+the native fixtures must pass on a compatible host before we can confirm
+support for that toolchain. The source inspection and native targets below
+do not extend the supported Python or platform range.
 
 ## Which combinations have evidence?
 
 | Scope | Python | Platform | Rattle revision | Evidence |
 | --- | --- | --- | --- | --- |
-| Checkout wheel, including project wrappers | CPython 3.10, 3.11, 3.12, 3.13, 3.14, 3.15 | Ubuntu 24.04 x86-64 | None required | [All six CI jobs passed][run] using Python children, source fixtures and [simulated tool output](project-regressions.md). |
+| Python bridge and offline tests of project wrappers | CPython 3.10, 3.11, 3.12, 3.13, 3.14, 3.15 | Ubuntu 24.04 x86-64 | None required | [All six CI jobs passed][run] using Python children, source fixtures and [simulated tool output](project-regressions.md). |
 | Source inspection only | CPython 3.10.20, 3.11.15, 3.12.13, 3.13.5 | Amazon Linux 2023 x86-64 | [Pinned source][pin] | Local wheel check on [kept_contracts][sample] returned five clauses on each interpreter. |
 | Native text, JSON and binary I/O | Python 3.10+ | Linux x86-64-v3 | [Pinned source][pin] | Target for [trusted cat](trusted-integration.md) and [zlib](zlib.md) runs. Live acceptance pending. |
 | Compiler, Bazel projects and proof evidence | Python 3.10+ | Linux x86-64-v3 | [Pinned source][pin], Bazel [9.3.1][bazel] | Source review and offline tests. Live bootstrap and end-to-end validation pending. |
@@ -19,8 +22,11 @@ Running a native program also requires a host that can execute that binary.
 
 [Package metadata](../pyproject.toml) excludes Python below 3.10. The
 [CI workflow](../.github/workflows/ci.yml) tests a freshly built wheel.
-The linked run covers the source tree merged as [a2ea25b][base].
-It provides no evidence for a separately published wheel or a live compiler.
+Each of the [six jobs][run] installed the wheel in a clean environment
+and passed 260 tests with no skips. All six checked out the temporary
+merge commit `0bd59c37fc13567d43c1bc35840b809c49cae21e` for PR #114.
+Its Git tree matches [cdba3cb][base] on main. These results cover the
+checkout wheel only. They do not validate a PyPI artifact or live compiler.
 
 To reproduce the source check, call [inspect_contracts](contracts.md) on
 the linked file with the checkout wheel installed. Expect status `present`,
@@ -63,12 +69,20 @@ check the package exports and exercise them across a process boundary.
 
 ## Feedback behind the review
 
-On 2026-12-23, all 46 [open and closed issues][issues] were filed by the
-maintainer and had no comments. The only public discussion was the
+In a sample of 50 [open and closed issues][issues] reviewed on 2026-12-23,
+the maintainer filed every issue and none had comments. The only public
+discussion we found was the
 [welcome post][welcome], with no replies. We found no direct PyRattle
 user reports in either channel. [API review #32][review] still needs
-feedback from people who have used PyRattle. The reports below concern
-upstream Rattle.
+direct feedback from human users.
+
+In a separate AI first-use evaluation on 2026-12-23, Claude Opus ran the
+text and JSON quickstart with stand-ins and flagged unclear CLI failures
+and the need to pass `cwd` and `env` on each `Program` call. See the
+[CLI diagnostics](cli.md) and [per-call settings](program.md). This
+exercise provides neither human feedback nor native validation.
+
+The following reports concern upstream Rattle.
 
 - In [Rattle #257](https://github.com/anthropics/rattle/issues/257), a user
   reported SIGILL on a Debian x86-64 machine without AVX2 or BMI2 at this
@@ -87,8 +101,8 @@ revision and tool versions for native runs. Omit private arguments and logs.
 For a new matrix entry, link the matching wheel test run and record native
 results separately with the exact fixture and host details.
 
-[run]: https://github.com/QuicqDev/PyRattle/actions/runs/51304648516
-[base]: https://github.com/QuicqDev/PyRattle/commit/a2ea25b29a066f0d64278c1f67db86aa0d0d28a2
+[run]: https://github.com/QuicqDev/PyRattle/actions/runs/51317190747
+[base]: https://github.com/QuicqDev/PyRattle/commit/cdba3cb6859e2207dfb273cf4fe65988d8334030
 [pin]: https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56
 [bazel]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/.bazelversion
 [guide]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md

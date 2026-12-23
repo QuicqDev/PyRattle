@@ -137,8 +137,10 @@ which can compromise memory safety. See also [compiler diagnostics](https://gith
 
 ## Compatibility
 
-Run Python on a host that supports the binary’s OS and CPU requirements.
-For x86-64 Linux executables, a compatible Linux or WSL environment can work.
+The [Python bridge](https://github.com/QuicqDev/PyRattle/blob/main/docs/support.md)
+supports CPython 3.10–3.15 on Ubuntu 24.04 x86-64. Native Rattle support
+is pending validation of the pinned compiler and fixtures. Check that your
+host meets each executable’s OS and CPU requirements.
 By default both streams are [captured in memory without a size limit](https://github.com/QuicqDev/PyRattle/blob/main/docs/resources.md).
 
 PyRattle is an independent project. It provides no sandbox, bundled compiler

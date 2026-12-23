@@ -53,8 +53,9 @@ environment. Importing either addition on 0.0.1 from PyPI fails.
 ## Release and support policy
 
 The maintainer adopted this [compatibility policy](https://github.com/QuicqDev/PyRattle/issues/33)
-on 2026-12-23. The [platform support matrix](support.md) has a separate
-review process.
+on 2026-12-23. The [support matrix](support.md) covers the Python bridge
+on CPython 3.10–3.15 on Ubuntu 24.04 x86-64. Native Rattle support remains
+pending compiler and fixture validation.
 
 Use PEP 440 versions `X.Y.Z` for final releases and `X.Y.ZrcN` for
 candidates. Each new final needs a distinct version. These rules cover
