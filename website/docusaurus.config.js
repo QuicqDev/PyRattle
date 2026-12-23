@@ -39,10 +39,10 @@ module.exports = {
       docs: {
         path: '../docs',
         include: guides.flatMap(({items}) => items.map((id) => `${id}.md`)),
-        sidebarPath: require.resolve('./sidebars.js'),
+        sidebarPath: './sidebars.js',
         beforeDefaultRemarkPlugins: [repositoryLinks],
       },
-      theme: {customCss: require.resolve('./src/custom.css')},
+      theme: {customCss: './src/custom.css'},
     }],
   ],
   themeConfig: {
