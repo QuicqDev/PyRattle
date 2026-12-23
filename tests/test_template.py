@@ -123,6 +123,9 @@ class TemplateTests(unittest.TestCase):
                 [f"{revision}/index.html" for revision in reversed(revisions)],
             )
             self.assertIn("PyPI 0.0.1", index)
+            self.assertIn("Search current API", index)
+            self.assertIn("Search archived API", index)
+            self.assertIn("prefers-color-scheme: dark", index)
             self.assertIn(
                 "Archived checkout</strong> · Wheel metadata: pyrattl 0.0.1", index
             )
@@ -141,6 +144,8 @@ class TemplateTests(unittest.TestCase):
                 self.assertIn('href="../index.html"', html)
                 self.assertIn('type="search"', html)
                 self.assertIn("stdout_limit", html)
+                self.assertIn("prefers-color-scheme: dark", html)
+                self.assertNotIn("{{styles}}", html)
                 ids = re.findall(r'<article id="([^"]+)">', html)
                 self.assertEqual(len(ids), len(set(ids)))
                 self.assertCountEqual(re.findall(r'href="#([^"]+)"', html), ids)

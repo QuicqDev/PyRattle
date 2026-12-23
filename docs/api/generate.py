@@ -62,6 +62,11 @@ def article(name: str, obj: object) -> str:
     )
 
 
+def stylesheet() -> str:
+    # Inline the shared styles so each snapshot stays self-contained.
+    return Path(__file__).with_name("reference.css").read_text(encoding="utf-8")
+
+
 def render(revision: str) -> str:
     sections = []
     for module in MODULES:
@@ -70,6 +75,7 @@ def render(revision: str) -> str:
     template = Path(__file__).with_name("reference.html").read_text(encoding="utf-8")
     return (
         template.replace("{{revision}}", revision)
+        .replace("{{styles}}", stylesheet())
         .replace("{{version}}", escape(version("pyrattl")))
         .replace("{{sections}}", "\n".join(sections))
     )
@@ -89,9 +95,10 @@ def render_index(destination: Path, current: str) -> str:
         metadata = re.search(r"Wheel metadata reports pyrattl (\S+)\. ", page)
         wheel = escape(metadata[1]) if metadata else "unknown"
         label = "Current checkout" if revision == current else "Archived checkout"
+        action = "Search current API" if revision == current else "Search archived API"
         items.append(
             f"<li><strong>{label}</strong> · Wheel metadata: pyrattl {wheel}<br>"
-            f'<a href="{revision}/index.html"><code>{revision}</code></a></li>'
+            f'<a href="{revision}/index.html">{action} → <code>{revision}</code></a></li>'
         )
     links = "\n".join(items)
     return f"""<!doctype html>
@@ -100,10 +107,10 @@ def render_index(destination: Path, current: str) -> str:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>PyRattle API revisions</title>
-<style>body {{ font: 1rem/1.5 system-ui; max-width: 56rem; margin: auto; padding: 1rem; overflow-wrap: anywhere }}</style>
+<style>{stylesheet()}</style>
 <h1>PyRattle API revisions</h1>
-<p>Choose the Git commit used to build your wheel. The current checkout
-is the source for this documentation build.</p>
+<p>Choose the commit used to build your wheel, then search by name, signature
+or description. The current checkout is the source for this documentation build.</p>
 <p>Wheel versions alone cannot identify a PyPI release. For example, the
 <code>d072737</code> checkout reports 0.0.1 and includes <code>Program</code>.
 PyPI 0.0.1 provides <code>run</code> and <code>run_json</code> without

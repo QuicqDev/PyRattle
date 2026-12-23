@@ -25,3 +25,11 @@ The script replaces `website/static/api/`, restores snapshots from HEAD
 and listing. No previous wheel, build cache or network fetch is needed.
 Check both revisions in `website/build/api/index.html` and open the old
 `api/<sha>/index.html#pyrattl.Program.run_json` link to verify the anchor.
+
+## Retained deployment from 2026-12-23
+
+- [Pages run 51323657056](https://github.com/QuicqDev/PyRattle/actions/runs/51323657056)
+  built `eae9a327f6dae2833bf18b083e38a926b768224f`.
+- The `github-pages` artifact (ID `17658327249`) had ZIP SHA-256
+  `957601d925f3a535a2385f382d14fe031afbc8da0a4715b74593a4024c3e6c8d`.
+  The retained HTML matched the deployed revision page byte for byte.

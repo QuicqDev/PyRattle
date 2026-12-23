@@ -3,16 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PyRattle API · {{revision}}</title>
-<style>
-  body { font: 1rem/1.5 system-ui, sans-serif; max-width: 56rem; margin: auto; padding: 1rem; overflow-wrap: anywhere }
-  a { color: #10528b }
-  h2 { margin-top: 2rem }
-  article { border-top: 1px solid #adbccb; padding: .5rem }
-  article:target { background: #eff8ff }
-  h3 { margin: .5rem 0 }
-  code { white-space: pre-wrap }
-  input { width: 100%; padding: .6rem; font: inherit; box-sizing: border-box }
-</style>
+<style>{{styles}}</style>
 <nav><a href="../index.html">All revisions</a></nav>
 <h1>PyRattle API</h1>
 <p>Source revision <code>{{revision}}</code><br>
@@ -34,7 +25,9 @@ Wheel metadata reports pyrattl {{version}}. PyPI releases may expose fewer APIs.
     for (const section of document.querySelectorAll("section")) {
       section.hidden = !section.querySelector("article:not([hidden])");
     }
-    document.querySelector("output").textContent = count === 1 ? "1 result" : count + " results";
+    document.querySelector("output").textContent = count === 0
+      ? "0 results. Try a shorter name or clear the search."
+      : count === 1 ? "1 result" : count + " results";
   }
   search.addEventListener("input", filter);
   filter();

@@ -1,3 +1,5 @@
+const fs = require('node:fs');
+const path = require('node:path');
 const {visit} = require('unist-util-visit');
 const {guides} = require('./sidebars');
 
@@ -21,6 +23,14 @@ function repositoryLinks() {
 
 module.exports = {
   title: 'PyRattle',
+  customFields: {
+    guideIndex: guides.flatMap(({label, items}) => items.map((slug) => {
+      const source = fs.readFileSync(path.join(__dirname, '../docs', slug + '.md'), 'utf8');
+      const title = source.match(/^# (.+)$/m)?.[1] ?? slug;
+      const headings = Array.from(source.matchAll(/^#{2,3} (.+)$/gm), match => match[1]);
+      return {slug, title, category: label, headings};
+    })),
+  },
   url: 'https://quicqdev.github.io',
   baseUrl: '/PyRattle/',
   trailingSlash: true,
