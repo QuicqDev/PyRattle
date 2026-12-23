@@ -11,14 +11,19 @@ Use a clean checkout of `anthropics/rattle` at
 [upstream prerequisites](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md)
 already installed. From that checkout's root, run the
 [upstream zlib build](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/examples/zlib/README.md)
-with Bazel 9.3.1 and the `faster` variant.
+with Bazel 9.3.1 and the `faster` variant. Select the two binaries
+directly. The upstream `programs` group also builds a benchmark driver,
+reference program and other executables that this check never uses.
 
 ```sh
 test "$(git rev-parse HEAD)" = 3237c1496bb7566637d2bacf51c67d8c984d4e56 || exit 1
 cd rattle || exit 1
-bazel build //examples/zlib:programs --define=variant=faster || exit 1
-compress="$PWD/bazel-bin/examples/zlib/compress/compress"
-decompress="$PWD/bazel-bin/examples/zlib/decompress/decompress"
+bazel build --announce_rc --run_validations --define=variant=faster \
+    //examples/zlib/compress:compress \
+    //examples/zlib/decompress:decompress || exit 1
+bin=$(bazel info --define=variant=faster bazel-bin) || exit 1
+compress="$bin/examples/zlib/compress/compress"
+decompress="$bin/examples/zlib/decompress/decompress"
 test -x "$compress" && test -x "$decompress" || exit 1
 sha256sum "$compress" "$decompress" || exit 1
 ```

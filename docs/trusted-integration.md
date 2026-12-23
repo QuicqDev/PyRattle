@@ -25,6 +25,24 @@ provisioned host and a reviewed executable. No workflow runs this command.
   and never restore artifacts or caches from PR jobs. Upstream warns that
   [forged caches can bypass checks](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/README.md#security-considerations).
 
+## Test the sandbox before transferring the fixture
+
+Rehearse the runner below with a known local echo executable such as
+`/usr/bin/cat` and its digest. Use the same isolation settings as the real
+run. Capture the command, start and end times, exit status and both streams
+in a private directory outside the sandbox. Require both bridge tests to
+pass. Repeat with a deliberately wrong digest and require the runner's
+`fixture SHA-256 mismatch` error before any tests start.
+
+Inside each sandbox, verify a non-root UID, no effective capabilities,
+no privilege escalation, only loopback networking, read-only inputs and
+an empty executable scratch mount. Confirm build stores and host sockets
+are absent. Verify process, time and resource limits from the supervisor.
+Fail explicitly on unexpected access. In Bash, a negated command like
+`! touch file` alone cannot stop a script under `set -e`. Use an explicit
+failure branch and check that denial occurred for the expected reason.
+Discard rehearsal state and repeat the controls in the fresh fixture job.
+
 ## Run from the checkout root
 
 Set `APPROVED_COMMIT` and `APPROVED_CAT_SHA256` to the lowercase hex
