@@ -32,11 +32,16 @@ class PreflightTests(unittest.TestCase):
         (self.root / "cpuinfo").write_text("flags : aes avx2\nflags : avx2\n")
         (self.root / "meminfo").write_text("MemTotal: 33554432 kB\n")
 
-    def screen(self, free: int = check.DISK) -> list[str]:
+    def screen(
+        self, free: int = check.DISK, missing: tuple[str, ...] = ()
+    ) -> list[str]:
         with (
             patch.object(sys, "platform", "linux"),
             patch("platform.machine", return_value="x86_64"),
-            patch("shutil.which", return_value=sys.executable),
+            patch(
+                "shutil.which",
+                side_effect=lambda tool: None if tool in missing else sys.executable,
+            ),
             patch("shutil.disk_usage", return_value=SimpleNamespace(free=free)),
             patch("subprocess.Popen", side_effect=AssertionError("tool launched")),
             contextlib.redirect_stdout(io.StringIO()),
@@ -49,6 +54,13 @@ class PreflightTests(unittest.TestCase):
         (self.root / "memory.max").unlink()
         (self.root / "cgroup.controllers").write_text("cpu memory")
         self.assertEqual(self.screen(), [])
+
+    def test_bootstrap_and_measurement_tools(self) -> None:
+        missing = ("find", "nproc", "/bin/bash", "/usr/bin/time")
+        self.assertCountEqual(
+            self.screen(missing=missing),
+            [f"{tool} missing or unusable" for tool in missing],
+        )
 
     def test_limiting_ancestor_and_namespace_root(self) -> None:
         (self.root / "parent/memory.max").write_text(str(31 * check.GIB))

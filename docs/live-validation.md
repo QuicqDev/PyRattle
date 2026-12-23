@@ -33,7 +33,8 @@ installs software or checks network access.
 - PATH entries identify candidates only. Independently verify provenance,
   versions, GNU utilities, Bash 4.4+, coreutils 8.31+, GCC, rustup and
   Bazelisk installed as `bazel`. Check `/bin/bash` too. The measurement
-  commands below also use GNU time. Rattle and AnTT are bootstrap outputs.
+  commands below also use GNU time at `/usr/bin/time`. Rattle and AnTT
+  are bootstrap outputs.
 
 ## Trusted build host (#1, #14)
 
@@ -54,15 +55,17 @@ per step, including on failure. Exclude secrets. Stop on any mismatch.
 
 ```bash
 set -euo pipefail
+umask 077
 pyroot=$PWD
 module="${upstream:?}/rattle"
 test -d "${record:?}"
 git rev-parse HEAD
 git -C "$upstream" rev-parse HEAD
 test "$(git -C "$upstream" rev-parse HEAD)" = 3237c1496bb7566637d2bacf51c67d8c984d4e56
-changes=$(git -C "$upstream" status --porcelain)
+changes=$(git -C "$upstream" status --porcelain --ignored --untracked-files=all)
 test -z "$changes"
 test -d "$upstream/x86-model"
+test ! -L "$module/build"
 (cd "$module" && sha256sum --check --strict "$pyroot/tools/external-project.sha256")
 uname -a
 lscpu
@@ -85,15 +88,21 @@ gcc --version
     sha256sum bootstrap.sh bootstrap/steps.sh ../antt/rust-toolchain.toml .bazelversion
     df -B1 . "$HOME"
     du -sb "$upstream"
+    date -u +%FT%TZ >"$record/bootstrap.start"
+    status=0
     /usr/bin/time -v -o "$record/bootstrap.time" ./bootstrap.sh \
-        >"$record/bootstrap.out" 2>"$record/bootstrap.err"
-    test -x build/rattle
+        >"$record/bootstrap.out" 2>"$record/bootstrap.err" || status=$?
+    printf '%s\n' "$status" >"$record/bootstrap.status"
+    date -u +%FT%TZ >"$record/bootstrap.end"
+    df -B1 . "$HOME"
+    du -sb "$upstream"
+    if (( status != 0 )); then exit "$status"; fi
+    python -I -B "$pyroot/scripts/check_bootstrap.py" "$module" "$record"
     diff --recursive --brief build/stage4 build/stage5
+    cmp build/stage5/rattle build/rattle
     sha256sum build/rattle build/cargo/release/antt
     build/cargo/release/antt --version
-    du -sb "$upstream"
     du -sb build
-    df -B1 . "$HOME"
 )
 ```
 
@@ -104,6 +113,16 @@ seed argument. Require stages 0 through 5, the stage equality message
 and matching final digest. Silence for an hour can be normal. Identify
 Rattle by revision and digest because it has no version flag. Stage
 equality gives no theorem about the compiler.
+
+The offline checker requires a zero exit record, ordered stage markers, the
+pinned equality message and a final SHA-256 line matching the executable.
+It cannot authenticate logs or distinguish a seeded run. Keep the command
+transcript and independent stage comparisons. Check ignored files before
+starting because Git normally hides `rattle/user.bazelrc` and `rattle/build`.
+An interrupted run can leave Cargo state even when the script deletes the
+stage directories. Preserve failure records outside the job and restart
+trusted validation with a fresh checkout, stores and record. Never restore
+an experimental checkpoint into a trusted job.
 
 Save elapsed time and peak RSS from GNU time. Also capture whole-job
 peak memory from a fresh dedicated cgroup (v2 `memory.peak`) and monitor
@@ -123,7 +142,7 @@ results. Keep Bazel diagnostics separate from fixture streams.
 ```bash
 (
     cd "$module"
-    bazel build --announce_rc //tests/programs/cat:cat \
+    bazel build --announce_rc --run_validations //tests/programs/cat:cat \
         >"$record/cat.build.out" 2>"$record/cat.build.err"
     bin=$(bazel info bazel-bin)
     test -x "$bin/tests/programs/cat/cat"
@@ -131,7 +150,7 @@ results. Keep Bazel diagnostics separate from fixture streams.
 )
 ```
 
-Use the printed absolute file directly. A successful default build
+Record the absolute path for transfer to the isolated execution job. A successful default build
 alone leaves the [PyRattle proof verdict](proof.md) indeterminate.
 For each additional fixture follow the linked build section, stopping
 before execution. Record absolute paths and SHA-256 immediately after

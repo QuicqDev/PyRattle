@@ -28,6 +28,18 @@ TOOLS = (
     "grep",
     "xargs",
     "diff",
+    "cmp",
+    "find",
+    "nproc",
+    "od",
+    "realpath",
+    "sort",
+    "comm",
+    "tr",
+    "uniq",
+    "wc",
+    "/bin/bash",
+    "/usr/bin/time",
 )
 
 
