@@ -2,7 +2,8 @@
 
 The Python caller passes one text argument to a local executable. Rattle
 splits it on whitespace and prints the number of nonempty fields. Punctuation
-stays attached to words. Python forwards stdout unchanged.
+stays attached to words. Python forwards stdout byte for byte and fails
+on a nonzero exit or any stderr.
 
 **Validation pending [#1](https://github.com/QuicqDev/PyRattle/issues/1).**
 The Python transport has been tested with a stand-in. The Bazel build and
@@ -39,9 +40,16 @@ Install PyRattle as above. Use a fresh destination for the example.
 ```bash
 mkdir "$module/examples/word_count"
 cp -R examples/word_count/{BUILD.bazel,src} "$module/examples/word_count/"
-(cd "$module" && bazel build //examples/word_count:word_count)
-binary="$module/bazel-bin/examples/word_count/word_count"
+(cd "$module" && bazel build --announce_rc //examples/word_count:word_count)
+bin=$(cd "$module" && bazel info bazel-bin)
+binary="$bin/examples/word_count/word_count"
+test -x "$binary"
+sha256sum "$binary"
 ```
+
+Keep the default proof checks and validations enabled. The build checks
+the program under its declared contracts. It supplies no specification
+that the output is the correct word count.
 
 ## Run from PyRattle
 

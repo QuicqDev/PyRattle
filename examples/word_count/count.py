@@ -1,8 +1,9 @@
 """Count words with a trusted, compiled Rattle executable."""
 
 import argparse
+import sys
 
-from pyrattl import run
+from pyrattl import run_bytes
 
 
 def main() -> None:
@@ -10,8 +11,8 @@ def main() -> None:
     parser.add_argument("executable")
     parser.add_argument("text")
     args = parser.parse_args()
-    result = run(args.executable, args.text, timeout=5)
-    print(result.stdout, end="")
+    result = run_bytes(args.executable, args.text, timeout=5, stderr_limit=0)
+    sys.stdout.buffer.write(result.stdout)
 
 
 if __name__ == "__main__":

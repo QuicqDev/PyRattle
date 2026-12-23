@@ -12,7 +12,9 @@ python -I -m unittest discover -s tests -v
 
 Supply a trusted, externally compiled Rattle `cat` executable for your platform.
 It must copy stdin to stdout through EOF and exit successfully. The tests
-exercise multiline UTF-8 text and a JSON round trip. The runner executes the
+check multiline UTF-8 text and decoded JSON values, including the distinction
+between a boolean and a number. Both calls require exit zero and empty stderr.
+Echoing JSON tests transport only. The runner executes the
 file directly and cannot verify its provenance. It never builds or downloads it.
 
 For an optional local run, use the absolute path to the executable.

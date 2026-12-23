@@ -1,6 +1,7 @@
 """Exercise the installed bridge with a caller-supplied Rattle cat executable."""
 
 import argparse
+import json
 import os
 import sys
 import unittest
@@ -15,11 +16,17 @@ class RattleCatTests(unittest.TestCase):
     def test_text(self) -> None:
         message = "Hello, 雪!\nSecond line\n"
         result = run(self.cat, input=message, timeout=5)
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stderr, "")
         self.assertEqual(result.stdout, message)
 
     def test_json(self) -> None:
         payload = {"items": ["雪", None, True, 7]}
-        self.assertEqual(run_json(self.cat, payload, timeout=5), payload)
+        reply = run_json(self.cat, payload, timeout=5, stderr_limit=0)
+        # Python container equality alone would accept 1 in place of true.
+        self.assertEqual(
+            json.dumps(reply, sort_keys=True), json.dumps(payload, sort_keys=True)
+        )
 
 
 def main() -> int:
