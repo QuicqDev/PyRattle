@@ -122,15 +122,12 @@ record the exit status and smoke results. Investigate any other outcome.
 
 ### Local drill on 2026-12-23 UTC
 
-One operator used the unpublished 0.1.0 candidate at
-`7f5bc48703fa1dc1341304102912a3b37f8885ef` on Linux x86-64 with Python
-3.13.2. Both originals and copies matched the local build log
-`.venv/logs/digests`. These values apply only to this drill.
+The published 0.1.0 artifacts were produced by [publish run 51374536144](https://github.com/QuicqDev/PyRattle/actions/runs/51374536144) from reviewed commit `96e45aeb0eafa50bd66fa9c89391fec7b8a989d5`. The PyPI records and run artifact hashes are authoritative.
 
 | Local file | SHA-256 |
 | --- | --- |
-| `pyrattl-0.1.0-py3-none-any.whl` | `4eef5a5ebffbb2db9095c0b58ebd869e54b1c8077c68e30e8790c8db17f7bcfd` |
-| `pyrattl-0.1.0.tar.gz` | `2812a7061a6828c8a39f5f43692a03265f9fc0cc6167e4af14869ab6070c19df` |
+| `pyrattl-0.1.0-py3-none-any.whl` | `19e50e05ecefd624c28fb0d76e27c0ae1151b91ed531ef14070c78324d89522f` |
+| `pyrattl-0.1.0.tar.gz` | `609b027eda18119d15e8f0eab5d220a15e540881c46d304eaa9033cc49c3b40c` |
 
 - At 10:55:36 the sdist passed. The damaged wheel produced
   `7a0a379616e4b34236464be2a779de8f2c60f3bc6679cdbb3674a72a6c6394d3`.

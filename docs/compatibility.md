@@ -23,8 +23,8 @@ If a computed deadline has passed, a negative finite timeout still raises
 `subprocess.TimeoutExpired`. Booleans and `fractions.Fraction` remain
 supported. Malformed and nonfinite timeouts are rejected before launch.
 
-Follow the [installation checks](installation.md) to install the PyPI
-0.0.1 wheel and the unpublished 0.1.0 build in separate environments.
+Follow the [installation checks](installation.md) to install the PyPI 0.1.0
+release and the 0.0.1 migration baseline in separate environments.
 Record the commit and wheel digest alongside the version.
 
 When switching to `Program`, `run_bytes` or asynchronous calls, supply

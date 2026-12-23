@@ -44,7 +44,7 @@ Keep the revision and binary digest from the trusted build.
 ## Choosing a public API
 
 [PyPI 0.0.1](installation.md) provides `from pyrattl import run, run_json`.
-Install the unpublished 0.1.0 build for the additional APIs and options
+Install the published 0.1.0 release for the additional APIs and options
 below. Check the installed package with
 `python -I scripts/check_install.py --checkout` from the repository root.
 

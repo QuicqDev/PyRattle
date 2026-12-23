@@ -1,15 +1,16 @@
-# pyrattl 0.1.0 release audit
+# pyrattl 0.1.1 release audit
 
 **Hold publication.** The [metadata](../pyproject.toml) and
-[changelog](../CHANGELOG.md) target 0.1.0. This is an unpublished build
-with the final version number, separate from any numbered rc build.
+[changelog](../CHANGELOG.md) target 0.1.1. This is a metadata-only release
+candidate with the final version number, separate from any numbered rc build.
 Record the reviewed main commit and both
 artifact hashes in [#17](https://github.com/QuicqDev/PyRattle/issues/17).
 Keep the issue open until the post-publication checks pass.
 
 ## Draft release notes
 
-PyRattle 0.1.0 adds binary I/O with `run_bytes`, working directory and
+PyRattle 0.1.1 retains the 0.1.0 runtime and updates package discovery metadata.
+The 0.1.0 release adds binary I/O with `run_bytes`, working directory and
 environment controls, reusable [Program](program.md) configurations and
 [tool discovery](toolchain.md). [Project](project.md) supports targeted
 Bazel builds, native tests and incremental trials. The package also adds
@@ -55,7 +56,7 @@ on the final candidate before release.
   the wheel and sdist from the reviewed changes and recheck both SHA-256
   hashes against the new build summary.
 - [ ] Record the final reviewed main SHA and clean checkout status. Match
-  0.1.0 in project metadata, changelog and workflow input.
+  0.1.1 in project metadata, changelog and workflow input.
   Check rendered README, examples, license, repository and issue
   links. Reconcile these notes with the final diff and migration risks.
 - [ ] Record API, security and packaging reviews, including failure cases,
@@ -78,12 +79,16 @@ Use a clean reviewed checkout and a fresh directory containing just the
 two artifacts from the same [publish workflow](../.github/workflows/publish.yml)
 build. The build uses Python 3.12 and hashed build requirements. A local
 rehearsal can use `python -m build --no-isolation` with those tools already
-installed. From the repository root on Linux, with artifacts in `dist/`:
+installed. From the repository root on Linux, with artifacts in `dist/`.
+
+Before publishing 0.1.1, retain the published 0.1.0 artifacts
+and hashes recorded in `docs/recovery.md`. The commands below inspect the new
+0.1.1 candidate.
 
 ```sh
 set -eu
-wheel=dist/pyrattl-0.1.0-py3-none-any.whl
-sdist=dist/pyrattl-0.1.0.tar.gz
+wheel=dist/pyrattl-0.1.1-py3-none-any.whl
+sdist=dist/pyrattl-0.1.1.tar.gz
 sha256sum "$wheel" "$sdist"
 tar -tzf "$sdist"
 python -I scripts/check_release_readiness.py "$wheel"
@@ -118,7 +123,7 @@ provenance, validate the sdist or confirm live links.
 
 ## Publication and follow-up
 
-- [ ] Confirm 0.1.0 is unused. Check the effective main rules, required
+- [ ] Confirm 0.1.1 is unused. Check the effective main rules, required
   reviews and checks, and GitHub **Settings → Environments → pypi**.
   Require main only, ASH1998 as sole reviewer, no admin bypass and the
   ability for ASH1998 to approve their own dispatch. Verify PyPI Trusted
@@ -128,12 +133,12 @@ provenance, validate the sdist or confirm live links.
 - [ ] Obtain separate explicit user authorization for the version and reviewed
   main SHA before dispatch. ASH1998 checks the tip and selects GitHub
   **Actions → Publish pyrattl → Run workflow**, branch **main**, version
-  **0.1.0**, with **Request PyPI publication** checked. Leaving it unchecked
+  **0.1.1**, with **Request PyPI publication** checked. Leaving it unchecked
   runs a rehearsal. Each dispatch rebuilds both files.
 - [ ] While **publish** waits for **pypi**, verify the run URL, ID, attempt,
   actor, full SHA, version and successful build. Download **distributions**
   from the run summary and match its artifact ID to the build upload.
-  Require exactly `pyrattl-0.1.0-py3-none-any.whl` and `pyrattl-0.1.0.tar.gz`.
+  Require exactly `pyrattl-0.1.1-py3-none-any.whl` and `pyrattl-0.1.1.tar.gz`.
   Compare each SHA-256 to the build summary and reviewed candidate.
   Repeat [distribution checks](#inspect-the-exact-distributions),
   [recovery checks](recovery.md#test-a-release-candidate) and
@@ -155,7 +160,7 @@ provenance, validate the sdist or confirm live links.
   three-day artifact expiry.
 - [ ] After publication compare both PyPI file hashes and verify attestations
   against the approved workflow and commit. Retain provenance. In a new
-  environment install `python -m pip install --no-cache-dir --index-url https://pypi.org/simple pyrattl==0.1.0`.
+  environment install `python -m pip install --no-cache-dir --index-url https://pypi.org/simple pyrattl==0.1.1`.
   Run `python -m pip check`. Confirm version and import path with
   `python -I scripts/check_install.py --checkout`,
   run the quickstart, check public links and publish final notes with limitations.

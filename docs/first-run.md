@@ -96,7 +96,7 @@ both calls with its absolute path and remove `*echo`. The program runs
 with your permissions.
 
 For `Program`, `Project` and the CLI, install the
-[unpublished 0.1.0 build](installation.md) in a separate virtual environment.
+[published 0.1.0 release](installation.md) in a separate virtual environment.
 Run `pyrattl --version` there to confirm the version.
 
 - [Build a native executable](build.md) from a trusted Bazel target.
