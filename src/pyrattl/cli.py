@@ -237,16 +237,22 @@ def _project(args: argparse.Namespace) -> int:
         )
         return 1
     method = "check" if args.command == "verify" else args.command
-    hint = f"Rerun privately in Python with pyrattl.Project(root, bazel=path).{method}(target).command.stderr (may contain secrets)."
+
+    def hint(field: str) -> str:
+        return f"Rerun privately in Python with pyrattl.Project(root, bazel=path).{method}(target).{field} (may contain secrets)."
+
     if args.command == "build":
         result = project.build(args.target)
         if result.command.returncode:
-            print(f"Build failed (Bazel exit {result.command.returncode}). {hint}")
+            field = "command.stderr" if result.command.stderr else "diagnostics"
+            print(
+                f"Build failed (Bazel exit {result.command.returncode}). {hint(field)}"
+            )
             return 1
         if result.program is None:
             print(
                 "Build exited successfully without a confirmed executable. Check target outputs and Bazel events. "
-                + hint
+                + hint("diagnostics")
             )
             return 1
         print("Build succeeded. Executable located. Proof status unchecked.")
@@ -259,18 +265,22 @@ def _project(args: argparse.Namespace) -> int:
         if report.verdict == "indeterminate":
             print(_VERIFY_LIMIT)
         if report.command.returncode:
-            print(hint)
+            print(hint("command.stderr" if report.command.stderr else "diagnostics"))
         return int(report.verdict != "verified")
     tests = project.test(args.target)
-    if tests.status == "missing" and tests.command.returncode:
-        print(
-            f"Bazel failed (exit {tests.command.returncode}) without producing a test report. {hint}"
-        )
-        return 1
-    print(f"Test status: {tests.status} (Bazel exit {tests.command.returncode})")
+    if tests.status == "missing":
+        if tests.command.returncode:
+            print(
+                f"Bazel failed (exit {tests.command.returncode}) without producing a test report."
+            )
+        else:
+            print("Bazel exited successfully without producing a test report.")
+    else:
+        print(f"Test status: {tests.status} (Bazel exit {tests.command.returncode})")
     if tests.status in ("passed", "cached"):
         return 0
-    print(hint)
+    if tests.command.stderr:
+        print(hint("command.stderr"))
     return 1
 
 

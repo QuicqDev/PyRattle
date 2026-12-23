@@ -2,10 +2,11 @@
 
 ## Unreleased
 
-- Negative timeouts now raise `ValueError` before launch. Previously, a
-  negative timeout could raise `subprocess.TimeoutExpired`. If you compute
-  time left until a deadline, pass `timeout=max(0, remaining)` to request
-  an immediate timeout when the deadline has passed.
+- Standalone synchronous `run` and `run_json` retain the 0.0.1 behavior for
+  negative deadlines (`subprocess.TimeoutExpired`), booleans and fractions.
+  Malformed and nonfinite timeouts are rejected before launch.
+- The CLI points to build diagnostics for unconfirmed executables and
+  reports missing test results without directing users to empty stderr.
 - Added the `pyrattl` CLI with redacted `doctor`, offline `init` and project
   commands for building, requesting verification and running tests.
 - Added cancellable text, bytes and JSON calls in `pyrattl.asyncio_bridge`.

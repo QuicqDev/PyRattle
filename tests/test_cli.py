@@ -134,6 +134,24 @@ sys.exit(7)
             self.assertIn("exit 7", output)
             self.assertIn(f".{method}(target).command.stderr", output)
 
+    @unittest.skipUnless(os.name == "posix", "executable scripts")
+    def test_empty_stderr_without_events(self) -> None:
+        options = ("//:private-token", "--root", str(self.root), "--bazel", "bazel")
+        for code in (0, 7):
+            self.executable(
+                "bazel", f"print('private-token'); raise SystemExit({code})"
+            )
+            build = self.invoke(1, "build", *options)
+            self.assertIn(".build(target).diagnostics", build)
+            verify = self.invoke(1, "verify", *options)
+            if code:
+                self.assertIn(".check(target).diagnostics", verify)
+            test = self.invoke(1, "test", *options)
+            self.assertIn("without producing a test report", test)
+            self.assertNotIn("diagnostics", test)
+            for output in (build, verify, test):
+                self.assertNotIn("command.stderr", output)
+
     def test_starter_matches_repository_template(self) -> None:
         source = Path(__file__).resolve().parents[1] / "templates" / "starter"
         destination = self.root / "demo"

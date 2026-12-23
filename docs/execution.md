@@ -20,12 +20,18 @@ Both functions raise `subprocess.CalledProcessError` on a nonzero exit by defaul
 Pass `check=False` to inspect the return code and captured streams yourself.
 JSON calls always check the exit status.
 
-For sync and [async](async.md) calls, `timeout` is a finite, nonnegative
-number of seconds (`int` or `float`). Zero requests an immediate timeout. Expiry raises
-`subprocess.TimeoutExpired`. Negative or nonfinite values raise `ValueError`
-before launch. Strings and booleans raise `TypeError`. Use `None` for no
-deadline on standalone calls. On [Program](program.md) methods, `None`
-inherits the configured timeout.
+Specify a finite timeout in seconds. Zero requests an immediate timeout.
+Expiry raises `subprocess.TimeoutExpired`. Use `None` for no deadline on
+standalone calls. On [Program](program.md) methods, `None` inherits the
+configured timeout. Strings raise `TypeError` and nonfinite floats raise
+`ValueError` before launch.
+
+- Standalone synchronous `run` and `run_json` accept `int`, `float` and
+  `fractions.Fraction`, with or without capture limits. A negative timeout
+  means the deadline has passed. Booleans count as zero or one second.
+- `run_bytes`, `Program` and [async](async.md) calls require a nonnegative
+  `int` or `float`. Negative values raise `ValueError`. Booleans and
+  fractions raise `TypeError`. These checks happen before launch.
 
 For synchronous calls, even a finite timeout can exceed the operating
 system's wait limits and raise `OverflowError`. Use a realistic deadline

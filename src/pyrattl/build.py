@@ -218,13 +218,14 @@ def build(project: Project, target: str) -> BuildResult:
                 events = path.read_bytes()
             except FileNotFoundError:
                 pass
+            hint = " See command.stderr." if command.stderr else ""
             if not events:
                 raise ValueError(
-                    f"Bazel exited with status {command.returncode} without writing build events. See command.stderr."
+                    f"Bazel exited with status {command.returncode} without writing build events.{hint}"
                 )
             if command.returncode:
                 raise ValueError(
-                    f"Bazel exited with status {command.returncode}. See command.stderr."
+                    f"Bazel exited with status {command.returncode}.{hint}"
                 )
             records = _default_outputs(events, invocation, target)
             outputs = tuple(_local_file(record) for record in records)

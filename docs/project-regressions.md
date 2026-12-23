@@ -50,7 +50,8 @@ PYTHONPATH=src python -m unittest discover -s tests -p test_project_acceptance.p
 
 **Live acceptance is pending.** For a live run use a trusted, disposable
 Linux environment meeting the [external project's requirements](external-project.md).
-Supply Bazelisk as `bazel`, an existing compatible compiler at
+Supply a trusted [native Bazel 9.3.1](cli.md#choose-bazel) executable,
+an existing compatible compiler at
 `$upstream/rattle/build/rattle`, and the [prepared standard libraries](compiler.md)
 from the same build. Install the wheel first. The runner creates a fresh
 external module under the output directory and points it at that Rattle
@@ -72,7 +73,7 @@ test "$(git -C "$upstream" rev-parse HEAD)" = 3237c1496bb7566637d2bacf51c67d8c98
 manifest="$PWD/tools/external-project.sha256"
 (cd "$upstream/rattle" && sha256sum --check --strict "$manifest")
 python -I integration/project_acceptance.py \
-    --bazel "$(command -v bazel)" --rattle-root "$upstream/rattle" \
+    --bazel /absolute/path/to/native/bazel --rattle-root "$upstream/rattle" \
     --libraries "$upstream/rattle/bazel-bin/library" \
     --out "$PWD/acceptance-results" --timeout 1800 --allow-unproved
 ```

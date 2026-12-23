@@ -208,6 +208,16 @@ class BuildTests(unittest.TestCase):
         self.reject()
         self.assertEqual(alias.read_bytes(), data)
 
+    def test_missing_events_without_stderr(self) -> None:
+        for code in (0, 2):
+            self.tool.write_text(f"#!{sys.executable}\nraise SystemExit({code})\n")
+            result = build(self.project, "//:program")
+            self.assertEqual(result.command.stderr, b"")
+            self.assertEqual(
+                result.diagnostics,
+                (f"Bazel exited with status {code} without writing build events.",),
+            )
+
     def test_no_fallback_or_side_effects(self) -> None:
         (self.root / "bazel-bin").symlink_to(self.binary.parent)
         paths = [self.binary, self.tool]

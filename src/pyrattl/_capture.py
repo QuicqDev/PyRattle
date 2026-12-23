@@ -6,7 +6,8 @@ import subprocess
 import sys
 import time
 from collections.abc import Mapping
-from typing import IO
+from fractions import Fraction
+from typing import IO, cast
 
 
 class OutputLimitExceeded(subprocess.SubprocessError):
@@ -29,6 +30,18 @@ def validate_text_input(data: str | None) -> None:
 def validate_binary_input(data: bytes | None) -> None:
     if data is not None and not isinstance(data, bytes):
         raise TypeError("input must be bytes or None; use run for text")
+
+
+def text_timeout(timeout: float | Fraction | None) -> float | None:
+    """Keep the original subprocess deadline and TimeoutExpired.timeout value."""
+    if timeout is None:
+        return None
+    if not isinstance(timeout, (int, float, Fraction)):
+        raise TypeError("timeout must be a number or None")
+    if not -sys.float_info.max <= timeout <= sys.float_info.max:
+        raise ValueError("timeout must be finite")
+    # subprocess accepts Fraction at runtime despite its narrower annotation.
+    return cast(float, timeout)
 
 
 def validate_timeout(timeout: float | None) -> None:

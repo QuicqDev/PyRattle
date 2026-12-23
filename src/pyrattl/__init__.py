@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 from collections.abc import Mapping
+from fractions import Fraction
 from typing import TYPE_CHECKING, Any
 
 from . import _capture
@@ -33,7 +34,7 @@ def run(
     executable: str | os.PathLike[str],
     *args: str,
     input: str | None = None,
-    timeout: float | None = None,
+    timeout: float | Fraction | None = None,
     stdout_limit: int | None = None,
     stderr_limit: int | None = None,
     cwd: str | os.PathLike[str] | None = None,
@@ -42,7 +43,7 @@ def run(
 ) -> subprocess.CompletedProcess[str]:
     """Run a local binary with UTF-8 I/O. Relative paths are local to the caller."""
     _capture.validate_text_input(input)
-    _capture.validate_timeout(timeout)
+    timeout = _capture.text_timeout(timeout)
     path = os.path.abspath(executable)
     if stdout_limit is not None or stderr_limit is not None:
         data = (
@@ -114,7 +115,7 @@ def run_json(
     executable: str | os.PathLike[str],
     payload: Any,
     *args: str,
-    timeout: float | None = None,
+    timeout: float | Fraction | None = None,
     stdout_limit: int | None = None,
     stderr_limit: int | None = None,
     cwd: str | os.PathLike[str] | None = None,
@@ -167,6 +168,7 @@ class Program:
         check: bool = True,
     ) -> subprocess.CompletedProcess[str]:
         """Run with UTF-8 I/O, appending arguments to the configured ones."""
+        _capture.validate_timeout(timeout)
         return run(
             self._executable,
             *self._args,
@@ -216,6 +218,7 @@ class Program:
         env: Mapping[str, str] | None = None,
     ) -> Any:
         """Exchange JSON with a fresh process using the configured defaults."""
+        _capture.validate_timeout(timeout)
         return run_json(
             self._executable,
             payload,
