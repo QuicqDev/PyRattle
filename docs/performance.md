@@ -5,10 +5,12 @@ wheels on Linux. It starts a fresh GNU `/usr/bin/cat` for every request.
 Results include subprocess startup, transfer and conversion. They measure
 neither the Rattle compiler nor a compiled Rattle program.
 
-## Proposed alert thresholds
+## Alert thresholds
 
-**Pending maintainer confirmation.** The thresholds and review steps are
-advisory. No release gate or performance guarantee has been adopted here.
+On 2026-12-23 the maintainer adopted these thresholds for
+[#34](https://github.com/QuicqDev/PyRattle/issues/34). An alert calls for
+investigation before release. It does not automatically block a release
+or establish a performance guarantee.
 
 For each of the 12 size/API combinations, compare the median of three
 complete runs with the corresponding reference median. Use the printed
@@ -21,7 +23,7 @@ precision. A change exactly at a limit is within budget.
 | Worker peak RSS | More than 10% higher |
 | Traced peak allocation | More than 10% higher |
 
-These are provisional investigation triggers. In the three reference runs,
+In the three reference runs,
 p50 was at most 16% above its case median except for 1 MiB text (42%).
 Calls/s fell as much as 32% below its median. Taking medians limits the
 effect of one unusually slow run. A 25% increase in time per call implies
@@ -39,7 +41,10 @@ From the repository root, install the candidate and reference into separate
 fresh environments using the same Python build. The example uses the
 original benchmark revision. PyPI 0.0.1 lacks `run_bytes` and cannot run
 the full harness. Use a reference with all three APIs and record both
-full SHAs, host details and load.
+full SHAs, host details and load. Wait for a quiet host with no concurrent
+bootstrap or build. Set `WHEEL` to the absolute path of the reviewed
+candidate wheel and verify its digest against the run summary. Use the
+same interpreter and pinned build tools for the reference.
 
 ```sh
 set -eu
@@ -47,14 +52,16 @@ work=$(mktemp -d)
 mkdir "$work/source"
 git archive 7b5ffa8c672517c6ebe1193bf31ad47db1958c72 > "$work/base.tar"
 tar -xf "$work/base.tar" -C "$work/source"
+python3 -m build --no-isolation --outdir "$work/dist" "$work/source"
+sha256sum "$work/dist/"*.whl "${WHEEL:?Set WHEEL to the reviewed candidate wheel}"
 python3 -m venv "$work/base"
 python3 -m venv "$work/run"
-"$work/base/bin/python" -m pip install --no-deps "$work/source"
-"$work/run/bin/python" -m pip install --no-deps .
+"$work/base/bin/python" -m pip install --no-index --no-deps "$work/dist/"*.whl
+"$work/run/bin/python" -m pip install --no-index --no-deps "$WHEEL"
 for i in 1 2 3; do
     for wheel in base run; do
         uptime
-        "$work/$wheel/bin/python" -I benchmarks/roundtrip.py > "$work/$wheel$i.md"
+        timeout 120s "$work/$wheel/bin/python" -I benchmarks/roundtrip.py > "$work/$wheel$i.md"
     done
 done
 python3 -I benchmarks/thresholds/check.py "$work"/run[123].md \
@@ -62,7 +69,8 @@ python3 -I benchmarks/thresholds/check.py "$work"/run[123].md \
 ```
 
 Keep the same harness for both wheels. Six passes launch 7,632 echo
-processes sequentially. Each worker has a 60 s timeout and each call a
+processes sequentially. Each pass has a 120 s timeout.
+Each worker has a 60 s timeout and each call a
 5 s timeout. Save only successful runs. The offline checker launches no
 processes and reads six local regular files of at most 8 KiB each.
 Supply three distinct paths per group in the original Markdown format.

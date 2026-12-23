@@ -107,7 +107,13 @@ stale reuse. Live acceptance with the pinned toolchain remains pending.
 
 Use a **disposable writable copy** of the pinned upstream tree with
 `rattle/build/rattle` prepared, Bazel 9.3.1, and the PyRattle wheel installed.
-Run from this checkout. Choose a new report directory outside the workspace.
+Before starting the timed trials, fetch and build the Bazel prerequisites
+for the development target in that copy. Use the same Bazel executable,
+configuration and caches as the trials. Each Bazel invocation has a
+1,800-second timeout, including any downloads and builds on a cold cache.
+
+Run the comparison from this checkout. Choose a new report directory
+outside the workspace.
 
 ```sh
 python -I integration/incremental_run.py \

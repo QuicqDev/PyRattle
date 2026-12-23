@@ -190,7 +190,7 @@ python -I integration/zlib_run.py --required --compress "${compress:?}" --decomp
 python -I tests/test_protocol.py --binary "${byte_count:?}"
 python -I tests/test_adapter.py --binary "$byte_count"
 python -I -m unittest discover -s tests -p test_fragmentation.py -v
-python -I protocol/fragmentation/check.py --protocol protocol --rattle "$byte_count"
+python -I protocol/fragmentation/check.py --protocol protocol --rattle "$byte_count" --show-reads
 ```
 
 Require empty external output, word counts `3` and `0` each followed by LF,
@@ -199,7 +199,8 @@ and multi-buffer data including invalid-stream exit 2 and checked exception.
 Require the [typed adapter](adapter.md) to agree with the reference on
 the shared fixtures and reject invalid calls.
 Require the [fragmentation](fragmentation.md) negative controls to detect
-chunk sensitivity and the live trace to confirm actual reads. Compare both
+chunk sensitivity and the live trace to confirm actual reads. Save the
+reported read sizes, including EOF, with the command log. Compare both
 implementations' decoded replies and exit codes across unsplit, bytewise,
 UTF-8 and delimiter splits and incomplete EOF.
 
