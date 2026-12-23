@@ -47,9 +47,13 @@ on the final candidate before release.
 - [ ] ASH1998 is the sole release lead. No backup is designated. Record
   the [recovery drill](recovery.md) and disposition of blocking reports.
   Confirm the dispatcher and independent approver before publication.
+- [ ] Before authorized publication, finalize the candidate and preview
+  wording and installation instructions in the README, which PyPI displays
+  as the project description. Set the release date in the changelog. Rebuild
+  the wheel and sdist from the reviewed changes and recheck both SHA-256
+  hashes against the new build summary.
 - [ ] Record the final reviewed main SHA and clean checkout status. Match
-  0.1.0 in project metadata, changelog and workflow input. Record the actual
-  release date when known.
+  0.1.0 in project metadata, changelog and workflow input.
   Check rendered README, examples, license, repository and issue
   links. Reconcile these notes with the final diff and migration risks.
 - [ ] Record API, security and packaging reviews, including failure cases,

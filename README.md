@@ -16,6 +16,7 @@
   <a href="#quickstart">Quickstart</a> ·
   <a href="#call-your-rattle-program">Usage</a> ·
   <a href="https://github.com/QuicqDev/PyRattle/tree/main/examples">Examples</a> ·
+  <a href="https://quicqdev.github.io/PyRattle/">Documentation</a> ·
   <a href="#guides">Guides</a> ·
   <a href="https://github.com/QuicqDev/PyRattle/blob/main/docs/troubleshooting.md">Troubleshooting</a>
 </p>
