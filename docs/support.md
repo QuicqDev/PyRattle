@@ -1,7 +1,7 @@
 # PyRattle support matrix and API review
 
 **Proposed support scope, pending maintainer confirmation.** This review
-records evidence for `d1f1473`. It establishes no maintenance guarantee.
+records evidence for `a2ea25b`. It establishes no maintenance guarantee.
 
 Use **CPython 3.10–3.15 on Ubuntu 24.04 x86-64** for the CI-tested
 checkout. You can use the Python bridge without installing Rattle.
@@ -19,7 +19,7 @@ Running a native program also requires a host that can execute that binary.
 
 [Package metadata](../pyproject.toml) excludes Python below 3.10. The
 [CI workflow](../.github/workflows/ci.yml) tests a freshly built wheel.
-The linked run covers the source tree merged as [d1f1473][base].
+The linked run covers the source tree merged as [a2ea25b][base].
 It provides no evidence for a separately published wheel or a live compiler.
 
 To reproduce the source check, call [inspect_contracts](contracts.md) on
@@ -54,15 +54,21 @@ for the additional APIs and options below. Check the installed package with
 | `pyrattl.compiler` | `compile_binary` | [Standalone compilation](compiler.md) skips proofs and requires `allow_unproved=True`. |
 | `pyrattl.contracts`, `pyrattl.compiler_diagnostics`, `pyrattl.diagnostics` | `inspect_contracts`, `parse_diagnostics`, `explain_signal` | [Source clauses](contracts.md), [compiler messages](compiler_diagnostics.md) and [signal hints](diagnostics.md) aid inspection. None certifies a binary. |
 
-Use the documented modules for result types. Underscore-prefixed modules
-are implementation details. The [public API tests](../tests/test_public_api.py)
+For [asynchronous calls](async.md), import `run`, `run_bytes` and `run_json`
+from `pyrattl.asyncio_bridge`. See the [API reference](api/README.md) for
+result types, incremental comparisons and the [project CLI](cli.md).
+
+Underscore-prefixed modules are implementation details. The [public API tests](../tests/test_public_api.py)
 check the package exports and exercise them across a process boundary.
 
 ## Feedback behind the review
 
-The reports below concern upstream Rattle. [PyRattle #32][review] had no
-direct PyRattle user comments at review time. Review the API with PyRattle
-users before confirming the proposed support scope.
+On 2026-12-23, all 46 [open and closed issues][issues] were filed by the
+maintainer and had no comments. The only public discussion was the
+[welcome post][welcome], with no replies. We found no direct PyRattle
+user reports in either channel. [API review #32][review] still needs
+feedback from people who have used PyRattle. The reports below concern
+upstream Rattle.
 
 - In [Rattle #257](https://github.com/anthropics/rattle/issues/257), a user
   reported SIGILL on a Debian x86-64 machine without AVX2 or BMI2 at this
@@ -81,11 +87,13 @@ revision and tool versions for native runs. Omit private arguments and logs.
 For a new matrix entry, link the matching wheel test run and record native
 results separately with the exact fixture and host details.
 
-[run]: https://github.com/QuicqDev/PyRattle/actions/runs/51136210522
-[base]: https://github.com/QuicqDev/PyRattle/commit/d1f147375f307a00e01d564eb4c4ea13059c56a5
+[run]: https://github.com/QuicqDev/PyRattle/actions/runs/51304648516
+[base]: https://github.com/QuicqDev/PyRattle/commit/a2ea25b29a066f0d64278c1f67db86aa0d0d28a2
 [pin]: https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56
 [bazel]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/.bazelversion
 [guide]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md
 [machine]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md#the-machine
 [review]: https://github.com/QuicqDev/PyRattle/issues/32
 [sample]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/compiler/proving/proof-terms/tests/examples/resources/futures/kept_contracts/src/lib.rt
+[issues]: https://github.com/QuicqDev/PyRattle/issues?q=is%3Aissue
+[welcome]: https://github.com/QuicqDev/PyRattle/discussions/62

@@ -1,6 +1,7 @@
 """Build the generated starter and reference using the installed wheel."""
 
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -56,6 +57,19 @@ class TemplateTests(unittest.TestCase):
                 name,
             )
 
+    def test_generated_readme_quickstart(self) -> None:
+        with TemporaryDirectory() as directory:
+            work = Path(directory)
+            python(work, "-m", "pyrattl", "init", "demo")
+            project = work / "demo"
+            guide = (project / "README.md").read_text(encoding="utf-8")
+            command = guide.split("```sh\n", 1)[1].split("```", 1)[0]
+            args = shlex.split(command)
+            self.assertEqual(args, ["python", "-I", "main.py", "--message", "Hello"])
+            result = python(project, *args[2:])
+            self.assertEqual(result.stdout, "Hello\n")
+            self.assertEqual(result.stderr, "")
+
     def test_build_and_run_initialized_starter(self) -> None:
         with TemporaryDirectory() as directory:
             work = Path(directory)
@@ -63,7 +77,7 @@ class TemplateTests(unittest.TestCase):
             project = work / "demo"
             for name in ("src/main.rt", "BUILD.bazel", "MODULE.bazel", ".bazelversion"):
                 self.assertTrue((project / name).is_file(), name)
-            python(work, "-m", "zipapp", "demo", "-m", "main:main", "-o", "echo.pyz")
+            python(project, "-m", "zipapp", ".", "-m", "main:main", "-o", "../echo.pyz")
             shutil.rmtree(project)
             message = "Hello, 雪 & $HOME"
             result = python(work, "echo.pyz", "--message", message)

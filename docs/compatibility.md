@@ -15,8 +15,11 @@ assert result.stdout == "hello\n"
 assert run_json("/bin/cat", {"value": 42}) == {"value": 42}
 ```
 
+As in PyPI 0.0.1, `run_json` raises `ValueError` before launching the child
+if the [JSON input](json.md) contains NaN or positive or negative infinity.
+
 Follow the [installation checks](installation.md) to install the PyPI
-wheel and checkout in separate virtual environments. At `d1f1473`, both
+wheel and checkout in separate virtual environments. At `ef708b1`, both
 report `0.0.1`. Record the checkout commit and wheel digest alongside
 the version. A version check alone cannot distinguish these builds.
 
@@ -39,11 +42,11 @@ you need it resolved after each working directory change. To roll back,
 restore the original imports and calls and switch back to the PyPI
 environment. Importing either addition on 0.0.1 from PyPI fails.
 
-## Proposed release and support policy
+## Release and support policy
 
-**Pending maintainer confirmation.** The versioning rules, maintenance
-lifetimes, deprecation windows and candidate checks below are proposals.
-No support commitment or removal date has been approved here.
+The maintainer adopted this [compatibility policy](https://github.com/QuicqDev/PyRattle/issues/33)
+on 2026-12-23. The [platform support matrix](support.md) has a separate
+review process.
 
 Use PEP 440 versions `X.Y.Z` for final releases and `X.Y.ZrcN` for
 candidates. Each new final needs a distinct version. These rules cover
@@ -64,9 +67,9 @@ JSON responses counts as a break. Version application protocols such as
 [byte-count v1](protocol.md) separately. Keep the version field meaningful
 by assigning incompatible frames a new protocol version.
 
-Under this proposal, only the latest final minor line would receive bug
-and security fixes in its newest patch. Support ends when the next minor or major final
-ships. Include the tested patch version in bug reports. Candidates
+Only the latest final minor line receives bug and security fixes, issued
+as new patches. Support for that line ends when the next minor or major
+final ships. Include the tested patch version in bug reports. Candidates
 and source snapshots have no maintenance line and do not end support
 for a final. PyRattle currently requires Python 3.10 or later. Check the
 [CI matrix](../.github/workflows/ci.yml) for tested interpreters and hosts.
@@ -74,7 +77,7 @@ The [upstream revision](installation.md#build-rattle-from-source-if-needed)
 identifies the reference toolchain. Check executable, CPU and OS
 compatibility separately on every toolchain upgrade.
 
-## Proposed deprecation and removal process
+## Deprecation and removal process
 
 1. Ship the replacement and announce the affected API or behavior in
    the [changelog](../CHANGELOG.md) and API guide. Include the first
@@ -96,25 +99,46 @@ compatibility separately on every toolchain upgrade.
    [private reporting process](../SECURITY.md) and document affected
    versions, mitigation and migration when disclosing the fix.
 
-## Proposed candidate checks
+## Candidate checks
 
 From the repository root, install the exact candidate wheel in a new
 environment. Set `WHEEL` to its absolute path. Run on Linux with `/bin/cat`
-and an executable temporary directory.
+and an executable temporary directory. Prepare `.venv-release` with the
+[previous final](installation.md) first.
 
 ```sh
 python -m venv .venv-rc
 .venv-rc/bin/python -m pip install --no-index --no-deps "${WHEEL:?Set WHEEL to the candidate wheel path}"
-.venv-rc/bin/python -I -m unittest discover -s tests -p test_migration.py -v
+for py in .venv-release/bin/python .venv-rc/bin/python; do
+    "$py" -I -m unittest discover -s tests -p test_migration.py -v || exit 1
+    "$py" -I -m unittest discover -s tests -p test_public_api.py -k RunTests -k RunJsonTests -v || exit 1
+done
 .venv-rc/bin/python -I -m unittest discover -s tests -v
 ```
 
 [Migration tests](../tests/test_migration.py) supply local stand-ins for
 `./hello_rattle` and `./sort_numbers` and run the original Linux echo
-example. Require both tests to pass without skips. Repeat the focused
-command with the published environment, run both guide blocks on the
-candidate and check the previous final's other examples before promotion.
-Record the artifact hashes, Python version, platform, results and any
-documented intentional breaks in the release checklist. A checkout
-wheel run exercises the bridge only. Repeat against the actual candidate
-and run [integration checks](integration.md) separately for real binaries.
+example. They also check keyword calls using the original parameter names.
+The selected [public API tests](../tests/test_public_api.py) exercise
+text and JSON behavior, including failure modes. Require all three migration
+and ten bridge tests to pass without skips on both wheels. Run both guide
+blocks on the candidate and check the previous final's other examples
+before promotion. Record artifact hashes, Python version, platform, results
+and intentional breaks in the release checklist. Repeat on the exact
+release artifacts and run [integration checks](integration.md) separately.
+
+### Local compatibility check on 2026-12-23
+
+On Amazon Linux 2023 x86-64 with CPython 3.13.5, the PyPI 0.0.1 wheel
+and locally staged 0.1.0rc1 and 0.1.0 wheels passed all three published README
+examples, the six original tests from the 0.0.1 source distribution and
+the 13 shared checks above. Both guide blocks passed on both staged wheels.
+The examples used Python stand-ins and Linux `/bin/cat`. This check covers
+the bridge only. The staged wheels predate the starter changes. Repeat
+these checks on the final artifacts before release approval.
+
+| Wheel | SHA-256 |
+| --- | --- |
+| PyPI 0.0.1 | `c92b8cb7f7097c861a23ae0f19eb9ba5c9b2a39ae7a6b4cdfc8708111598b104` |
+| Local 0.1.0rc1 | `a4561392930cfb47d16a73e1339ff59913ffe7a5da335e3a2931367857550661` |
+| Local 0.1.0 | `d8c40d507d824e889dfd9814ac8efa8347b2c881c30503591d871c9d040ed2d0` |

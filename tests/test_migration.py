@@ -42,3 +42,13 @@ class PublishedExamples(unittest.TestCase):
     @unittest.skipUnless(os.access("/bin/cat", os.X_OK), "requires /bin/cat")
     def test_linux_echo(self) -> None:
         self.assertEqual(run_json("/bin/cat", {"value": 42}), {"value": 42})
+
+    @unittest.skipUnless(os.access("/bin/cat", os.X_OK), "requires /bin/cat")
+    def test_published_keyword_calls(self) -> None:
+        result = run(executable="/bin/cat", input="hello\n", timeout=5, check=False)
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "hello\n")
+        payload = {"value": "雪"}
+        self.assertEqual(
+            run_json(executable="/bin/cat", payload=payload, timeout=5), payload
+        )

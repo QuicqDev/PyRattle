@@ -1,25 +1,36 @@
 # Echo one argument
 
-Use Python 3.10+ with the wheel built from the same PyRattle checkout.
-The starter uses `Program` and capture limits that may be absent from PyPI.
-From the repository root in a fresh virtual environment, run these POSIX
-commands to build a standalone Python application archive.
+From this directory, use the Python 3.10+ environment that ran
+`pyrattl init`. The starter needs `Program` and capture limits from the
+PyRattle checkout wheel or `pyrattl>=0.1.0` once released.
 
 ```sh
-python -m pip install .
-work=$(mktemp -d)
-python -I -m pyrattl init "$work/demo"
-cd "$work"
-python -m zipapp demo -m main:main -o echo.pyz
-python -I echo.pyz --message "Hello, 雪"
+python -I main.py --message "Hello"
 ```
 
-Expect one line, `Hello, 雪`. The archive needs the installed package at
-runtime. From inside a copied or initialized project you can also run
-`python -I main.py` directly. Both commands use a Python stand-in by
-default. They start a child, check its exit status and compare stdout
-exactly. Use a short, single-line message without secrets. Arguments can
-be visible to other processes. Each output stream is limited to 4096 bytes.
+Expect one line, `Hello`. By default, a Python child echoes the message.
+The starter checks its exit status and compares stdout exactly. Use a
+short, single-line message without secrets. Arguments can be visible to
+other processes. Each output stream is limited to 4096 bytes.
+
+## Pass a trusted executable
+
+On Linux, try a trusted `/bin/echo` or substitute the path to your own
+program that prints its first argument followed by a newline.
+
+```sh
+python -I main.py /bin/echo --message "Hello"
+```
+
+## Package the Python starter
+
+Choose an unused output path outside this directory. The archive still
+needs PyRattle installed at runtime.
+
+```sh
+python -m zipapp . -m main:main -o ../echo.pyz
+python -I ../echo.pyz --message "Hello, 雪"
+```
 
 ## Try the Rattle source
 
@@ -29,7 +40,7 @@ Use a trusted, complete upstream checkout at that revision with a compatible
 compiler already at `rattle/build/rattle`. Edit `MODULE.bazel` to point
 `../rattle` at the directory containing upstream's Rattle `MODULE.bazel`.
 On an upstream-supported Linux host with Bazelisk as `bazel`, run inside
-the copied project after reviewing all build inputs.
+this directory after reviewing all build inputs.
 
 ```sh
 bazel build //:program &&
