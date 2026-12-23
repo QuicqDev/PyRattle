@@ -7,7 +7,8 @@ import subprocess
 from collections.abc import Mapping
 from typing import Any
 
-from ._capture import OutputLimitExceeded, validate_limits
+from . import _capture
+from ._capture import OutputLimitExceeded
 
 __all__ = ["run", "run_bytes", "run_json"]
 
@@ -76,7 +77,9 @@ async def run_bytes(
     check: bool = True,
 ) -> subprocess.CompletedProcess[bytes]:
     """Capture binary streams and reap the direct child before returning or raising."""
-    validate_limits(stdout_limit, stderr_limit)
+    _capture.validate_binary_input(input)
+    _capture.validate_timeout(timeout)
+    _capture.validate_limits(stdout_limit, stderr_limit)
     command = [os.path.abspath(executable), *args]
     capture = _Capture(stdout_limit, stderr_limit)
     loop = asyncio.get_running_loop()
@@ -152,6 +155,7 @@ async def run(
     check: bool = True,
 ) -> subprocess.CompletedProcess[str]:
     """Exchange UTF-8 text with universal newline decoding."""
+    _capture.validate_text_input(input)
     raw = await run_bytes(
         executable,
         *args,
