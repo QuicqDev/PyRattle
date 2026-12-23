@@ -34,8 +34,8 @@ versions. Use the [toolchain API](toolchain.md) for private investigation.
 ## Choose Bazel
 
 Upstream's own setup and shell examples use Bazelisk installed as `bazel`.
-It may download Bazel even for a version query. For PyRattle's `--bazel`
-option, select a separate trusted **native Bazel 9.3.1** executable by path.
+It may download Bazel even for a version query. For the `Project` API and
+`--bazel` option, select a separate trusted **native Bazel 9.3.1** executable by path.
 This applies to doctor probes and to build, verify and test.
 Doctor resolves relative paths from the current directory. Project commands
 resolve them from `--root`. An absolute path works in both places.
@@ -102,8 +102,13 @@ from pyrattl import Project
 project = Project("demo", bazel="/opt/bin/bazel", timeout=300)
 result = project.build("//:program")
 result.command.returncode
+result.diagnostics
 result.command.stderr
 ```
+
+If Bazel exits successfully but PyRattle cannot confirm an executable,
+`result.diagnostics` explains why, even when stderr is empty. Keep these
+diagnostics private too.
 
 For `verify`, use `project.check("//:program")`. For `test`, use
 `project.test("//pkg:checks")` with your declared test label. Inspect

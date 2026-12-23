@@ -18,6 +18,11 @@ assert run_json("/bin/cat", {"value": 42}) == {"value": 42}
 As in PyPI 0.0.1, `run_json` raises `ValueError` before launching the child
 if the [JSON input](json.md) contains NaN or positive or negative infinity.
 
+Both functions retain the published [timeout behavior](execution.md).
+If a computed deadline has passed, a negative finite timeout still raises
+`subprocess.TimeoutExpired`. Booleans and `fractions.Fraction` remain
+supported. Malformed and nonfinite timeouts are rejected before launch.
+
 Follow the [installation checks](installation.md) to install the PyPI
 wheel and checkout in separate virtual environments. At `ef708b1`, both
 report `0.0.1`. Record the checkout commit and wheel digest alongside
