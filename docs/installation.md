@@ -2,7 +2,7 @@
 
 If you already have a compiled program, install only the Python bridge.
 Installing PyRattle does not install a compiler or build a Rattle program.
-The checkout can [invoke tools you supply](project.md).
+Version 0.1.0 can [invoke tools you supply](project.md).
 Running a program gives it your permissions. Use trusted files.
 
 ## Install and check the bridge
@@ -11,7 +11,7 @@ Use Python 3.10+ and a POSIX shell. Run either block from the PyRattle
 repository root so the [check script](../scripts/check_install.py) is
 available. The script is separate from the wheel.
 
-For text and JSON, install the published release from PyPI.
+For a text and JSON migration baseline, install the published 0.0.1 release.
 
 ```sh
 python -m venv .venv-release
@@ -19,20 +19,22 @@ python -m venv .venv-release
 .venv-release/bin/python -I scripts/check_install.py
 ```
 
-For `Project`, local toolchain discovery, `Program` and byte I/O, install this checkout
-in a fresh environment. Both distributions currently report **0.0.1**.
-Use `--checkout` to check the additional APIs.
+For the **0.1.0 candidate**, use a fresh environment and the
+[reviewed wheel](release-readiness.md#inspect-the-exact-distributions).
+Verify its SHA-256 against the approved build summary first.
+The `--checkout` flag checks additional APIs in the installed package.
 
 ```sh
 python -m venv .venv
-.venv/bin/python -m pip install .
+.venv/bin/python -m pip install --no-index --no-deps dist/pyrattl-0.1.0-py3-none-any.whl
+.venv/bin/python -m pip check
 .venv/bin/python -I scripts/check_install.py --checkout
 ```
 
-Pip may fetch the release or Python build dependencies. For an offline
-install with a prepared wheel, substitute
-`-m pip install --no-index --no-deps /absolute/path/to/package.whl`
-using the actual wheel filename. The checks themselves work offline.
+For development, replace the wheel install with `.venv/bin/python -m pip install .`.
+After publication, use `.venv/bin/python -m pip install pyrattl==0.1.0` in a
+fresh environment. Pip may fetch releases or build dependencies. The local
+wheel install and checks work offline.
 Expect the installed version and module path, then successful text and
 JSON round trips through a Python child. The checkout check also tests
 binary I/O and file lookup. Neither check needs Rattle.
@@ -54,7 +56,7 @@ For a stricter [integration check](integration.md), run
 `python -I integration/run.py --required --cat /absolute/path/to/rattle-cat`
 with the installed package. Supply the echo program, never the compiler.
 
-If you need to **locate a compiler**, use the checkout installation.
+If you need to **locate a compiler**, use the 0.1.0 installation.
 Replace the path with your existing executable.
 
 ```sh

@@ -4,7 +4,7 @@
 
 <h1 align="center">PyRattle</h1>
 
-<p align="center">Call compiled <a href="https://github.com/anthropics/rattle">Rattle</a> programs from Python with UTF-8 text or JSON over standard I/O.</p>
+<p align="center">Call compiled <a href="https://github.com/anthropics/rattle">Rattle</a> programs from Python with UTF-8 text, bytes or JSON over standard I/O.</p>
 
 <p align="center">
   <a href="https://pypi.org/project/pyrattl/"><img src="https://img.shields.io/pypi/v/pyrattl" alt="PyPI version"></a>
@@ -74,18 +74,20 @@ Send diagnostics to stderr. A nonzero exit raises `subprocess.CalledProcessError
 by default. Use `run(..., check=False)` to inspect `returncode` and `stderr`.
 Timeouts raise `subprocess.TimeoutExpired`. Invalid JSON raises `json.JSONDecodeError`.
 
-### Available from source
+### Preview of 0.1.0 (unreleased)
 
-The 0.0.1 release provides `run` and `run_json`. This checkout still uses
-0.0.1 in its package metadata. The additions below are unreleased. Run
-`python -m pip install .` from the repository root in a fresh virtual environment.
+The quickstart also works with 0.0.1. To try the additions below before
+publication, run `python -m pip install .` from the reviewed checkout in a
+fresh virtual environment or [install the candidate wheel](https://github.com/QuicqDev/PyRattle/blob/main/docs/installation.md).
+See the [migration guide](https://github.com/QuicqDev/PyRattle/blob/main/docs/compatibility.md)
+for input validation, timeout changes and rollback steps.
 
 - [`run_bytes`](https://github.com/QuicqDev/PyRattle/blob/main/docs/execution.md) preserves binary input and output. All three calls accept `cwd` and `env`.
 - [`Program`](https://github.com/QuicqDev/PyRattle/blob/main/docs/program.md) reuses a path, arguments and timeout across fresh processes.
 - [`pyrattl.toolchain.discover`](https://github.com/QuicqDev/PyRattle/blob/main/docs/toolchain.md) locates Rattle, AnTT and Bazel with optional version probes.
 - [`pyrattl.asyncio_bridge`](https://github.com/QuicqDev/PyRattle/blob/main/docs/async.md) runs text, bytes and JSON calls asynchronously and reaps the direct child on cancellation.
 
-### Try the CLI from a source install
+### Try the CLI with the 0.1.0 candidate
 
 Run [`pyrattl doctor`](https://github.com/QuicqDev/PyRattle/blob/main/docs/cli.md)
 for redacted tool diagnostics. It runs no tools by default and can report
@@ -99,7 +101,7 @@ python -I demo/main.py --message "Hello"
 The starter uses Python as a stand-in. The `build`, `verify` and `test`
 commands require an explicit trusted Bazel path and a local target.
 
-### Work with a trusted project (checkout only)
+### Work with a trusted project using the candidate
 
 Supply a trusted workspace and explicit tool paths. Bazel can run workspace
 code with your permissions. Replace the paths and labels with your own.
@@ -149,7 +151,7 @@ of a Rattle build does not cover the Python caller or the data exchange.
 - [Count words in Rattle](https://github.com/QuicqDev/PyRattle/tree/main/examples/word_count) walks through a Python caller and a Rattle target. Compiler validation is pending.
 - [Build from an external Bazel project](https://github.com/QuicqDev/PyRattle/blob/main/docs/external-project.md) covers the handoff to Python.
 - [Run integration tests](https://github.com/QuicqDev/PyRattle/blob/main/docs/integration.md) with your own compiled `cat` fixture.
-- [Check Python types](https://github.com/QuicqDev/PyRattle/blob/main/docs/typing.md) using the source checkout’s annotated wheel.
+- [Check Python types](https://github.com/QuicqDev/PyRattle/blob/main/docs/typing.md) using the annotated 0.1.0 wheel.
 
 [Changelog](https://github.com/QuicqDev/PyRattle/blob/main/CHANGELOG.md)
 · [Contributing](https://github.com/QuicqDev/PyRattle/blob/main/CONTRIBUTING.md)

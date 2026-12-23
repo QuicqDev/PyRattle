@@ -1,11 +1,11 @@
 # pyrattl 0.1.0 release audit
 
-**Hold publication.** At the reviewed main snapshot
-`d1f147375f307a00e01d564eb4c4ea13059c56a5`, [project metadata](../pyproject.toml)
-declares 0.0.1 and the [changelog](../CHANGELOG.md) has no 0.1.0 entry.
-This is a preparation record for [#17](https://github.com/QuicqDev/PyRattle/issues/17).
-No candidate SHA, approved release run, live Rattle result or PyPI verification
-is recorded here. Keep the issue open until the post-publication checks pass.
+**Hold publication.** The [metadata](../pyproject.toml) and
+[changelog](../CHANGELOG.md) target 0.1.0. This is an unpublished build
+with the final version number, separate from any numbered rc build.
+Record the reviewed main commit and both
+artifact hashes in [#17](https://github.com/QuicqDev/PyRattle/issues/17).
+Keep the issue open until the post-publication checks pass.
 
 ## Draft release notes
 
@@ -13,15 +13,22 @@ PyRattle 0.1.0 adds binary I/O with `run_bytes`, working directory and
 environment controls, reusable [Program](program.md) configurations and
 [tool discovery](toolchain.md). [Project](project.md) supports targeted
 Bazel builds, native tests and incremental trials. The package also adds
+the CLI and starter template, asynchronous bridge calls, capture limits,
 compiler diagnostics, source contract inspection, typed JSON adapters and
 proof reporting. Python 3.10+ is required. The MIT-licensed wheel has no
 third-party runtime dependencies.
 
 When upgrading from 0.0.1, keep using `run` and `run_json` for text and
 single-document exchanges. As in 0.0.1, [JSON input](json.md) rejects non-finite
-floats before launch. Use binary I/O for non-UTF-8 data. Set timeouts and
-handle nonzero exits. Each call still launches a fresh process. Supply
-trusted executables and workspaces separately. They run with your permissions.
+floats before launch. Pass text to `run` and bytes to `run_bytes`. Mixed
+types raise `TypeError` before launch. Standalone synchronous `run` and
+`run_json` still raise `subprocess.TimeoutExpired` for negative deadlines.
+See the [migration guide](compatibility.md) for stricter timeout rules on
+new APIs. Use [CLI diagnostics](cli.md) to investigate failures without
+sharing raw tool output.
+
+Each bridge call launches a fresh process. Supply trusted executables
+and workspaces separately. They run with your permissions.
 No compiler or proved binary ships in the wheel. Unproved compilation needs
 explicit opt-in. A successful build can still yield an indeterminate
 [proof report](proof.md) because the pinned toolchain lacks independent
@@ -34,10 +41,16 @@ Review the [support evidence](support.md), [migration examples](compatibility.md
 [redistribution assessment](redistribution.md) and [recovery drill](recovery.md).
 The [compatibility policy](compatibility.md#release-and-support-policy) was
 adopted on 2026-12-23. Record other maintainer decisions separately.
+Investigate [performance alerts](performance.md#alert-thresholds)
+on the final candidate before release.
 
+- [ ] ASH1998 is the sole release lead. No backup is designated. Record
+  the [recovery drill](recovery.md) and disposition of blocking reports.
+  Confirm the dispatcher and independent approver before publication.
 - [ ] Record the final reviewed main SHA and clean checkout status. Match
-  0.1.0 in project metadata, changelog and workflow input. Update checkout-only
-  guidance and check rendered README, examples, license, repository and issue
+  0.1.0 in project metadata, changelog and workflow input. Record the actual
+  release date when known.
+  Check rendered README, examples, license, repository and issue
   links. Reconcile these notes with the final diff and migration risks.
 - [ ] Record API, security and packaging reviews, including failure cases,
   proof semantics and executable trust. Review build inputs, dependency hashes,
@@ -48,6 +61,9 @@ adopted on 2026-12-23. Record other maintainer decisions separately.
   [anthropics/rattle at 3237c1496bb7566637d2bacf51c67d8c984d4e56](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md).
   Record x86-64 Linux AVX2 host details, approved source SHA, wheel and
   `//tests/programs/cat` digests, and required text and JSON outcomes.
+  Attach [bootstrap and proof-enabled build evidence](live-validation.md)
+  and the word count result. Resolve [zlib interoperability](zlib.md) or
+  record explicit milestone-owner deferral and narrow the release claims.
   Stand-ins and skipped runs leave this gate open.
 
 ## Inspect the exact distributions
@@ -76,7 +92,8 @@ py="$work/test/bin/python"
 
 Compare both hashes with the build summary. Review the sdist listing and
 contents for the expected source, README, MIT LICENSE and build configuration,
-and exclude secrets, caches and binaries. Run the [quickstart](../README.md#quickstart)
+and exclude secrets, caches, binaries, installed site dependencies,
+generated site output and API snapshots. Run the [quickstart](../README.md#quickstart)
 and relevant examples against the installed wheel.
 
 The offline checker reads the wheel without importing it. It requires the
@@ -89,8 +106,7 @@ exact `entry_points.txt` with only `pyrattl = pyrattl.cli:main` under
 `[console_scripts]`. Without that module, the wheel must omit
 `entry_points.txt`. The checker rejects extra or duplicate files
 and limits compressed and expanded sizes to 16 MiB each. Review policy
-changes when changing the builder or adding package data. For a **0.0.1
-rehearsal only**, pass `--version 0.0.1` with that wheel. The checker takes
+changes when changing the builder or adding package data. The checker takes
 a final or rc version independently of project metadata. It cannot establish
 provenance, validate the sdist or confirm live links.
 
@@ -103,15 +119,17 @@ provenance, validate the sdist or confirm live links.
 - [ ] An authorized maintainer must use the approved workflow on main.
   A dry run defaults to publication disabled. A new dispatch rebuilds both
   artifacts. Before approving publication, inspect the actual pending run's
-  artifact ID and repeat checks on those bytes. Retain the run URL, SHA,
-  approvals, distributions and hashes before the three-day artifact expiry.
+  artifact ID and repeat distribution, recovery and live integration checks
+  on those bytes. Retain the run URL, SHA, approvals, distributions and
+  hashes before the three-day artifact expiry.
 - [ ] After publication compare both PyPI file hashes and verify attestations
   against the approved workflow and commit. Retain provenance. In a new
   environment install `python -m pip install --no-cache-dir --index-url https://pypi.org/simple pyrattl==0.1.0`.
-  Confirm version and import path with `python -I scripts/check_install.py --checkout`,
+  Run `python -m pip check`. Confirm version and import path with
+  `python -I scripts/check_install.py --checkout`,
   run the quickstart, check public links and publish final notes with limitations.
 - [ ] Triage incorrect proof claims, security, data loss, install failures and
   regressions first. Request redacted reproductions and follow the
   [security policy](../SECURITY.md). Document impact and mitigation, assess
   yanking and ship any fix under a new version with regression coverage.
-  Recovery drills and handoff belong to [#36](https://github.com/QuicqDev/PyRattle/issues/36).
+  Recovery decisions belong to [#36](https://github.com/QuicqDev/PyRattle/issues/36).
