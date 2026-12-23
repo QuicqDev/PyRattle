@@ -79,12 +79,14 @@ Use a clean reviewed checkout and a fresh directory containing just the
 two artifacts from the same [publish workflow](../.github/workflows/publish.yml)
 build. The build uses Python 3.12 and hashed build requirements. A local
 rehearsal can use `python -m build --no-isolation` with those tools already
-installed. From the repository root on Linux, with artifacts in `dist/`:
+installed. From the repository root on Linux, with artifacts in `dist/`.
+
+Before replacing the historical release, retain the reviewed 0.1.0 artifacts
+and hashes recorded in `docs/recovery.md`. The commands below inspect the new
+0.1.1 candidate.
 
 ```sh
 set -eu
-Before replacing the historical release, retain the reviewed 0.1.0 artifacts and hashes recorded in `docs/recovery.md`. The commands below inspect the new 0.1.1 candidate.
-
 wheel=dist/pyrattl-0.1.1-py3-none-any.whl
 sdist=dist/pyrattl-0.1.1.tar.gz
 sha256sum "$wheel" "$sdist"
