@@ -114,7 +114,7 @@ def verify(path: Path, version: str) -> str:
             "Tag": ["py3-none-any"],
         },
     )
-    repo = "https://github.com/QuicqDev/pyrattle"
+    repo = "https://github.com/QuicqDev/PyRattle"
     description = check_headers(
         files[metadata],
         {

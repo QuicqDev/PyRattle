@@ -1,6 +1,6 @@
 # Compatibility and migration
 
-## Moving from PyPI 0.0.1 to this checkout
+## Moving from PyPI 0.0.1 to 0.1.0
 
 Keep existing `run` and `run_json` calls. Neither is deprecated. The
 [published examples](https://pypi.org/project/pyrattl/0.0.1/) still use
@@ -24,12 +24,15 @@ If a computed deadline has passed, a negative finite timeout still raises
 supported. Malformed and nonfinite timeouts are rejected before launch.
 
 Follow the [installation checks](installation.md) to install the PyPI
-wheel and checkout in separate virtual environments. At `ef708b1`, both
-report `0.0.1`. Record the checkout commit and wheel digest alongside
-the version. A version check alone cannot distinguish these builds.
+0.0.1 wheel and the unpublished 0.1.0 build in separate environments.
+Record the commit and wheel digest alongside the version.
+
+When switching to `Program`, `run_bytes` or asynchronous calls, supply
+nonnegative `int` or `float` timeouts. These APIs reject negative values
+with `ValueError` and booleans or fractions with `TypeError`.
 
 If you want to reuse a timeout and path, switch to [Program](program.md)
-after the checkout check passes. Use [run_bytes](execution.md) for binary
+after the 0.1.0 checks pass. Use [run_bytes](execution.md) for binary
 data that cannot be decoded as UTF-8.
 
 ```python

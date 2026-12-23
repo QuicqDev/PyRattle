@@ -74,10 +74,9 @@ trusted compiled program that echoes input, replace `sys.executable` in
 both calls with its absolute path and remove `*echo`. The program runs
 with your permissions.
 
-The guides below use **checkout-only features** such as `Program`,
-`Project` and the CLI. Follow the [source installation steps](installation.md)
-in a fresh virtual environment to keep the source installation
-separate from the PyPI release.
+For `Program`, `Project` and the CLI, install the
+[unpublished 0.1.0 build](installation.md) in a separate virtual environment.
+Run `pyrattl --version` there to confirm the version.
 
 - [Build a native executable](build.md) from a trusted Bazel target.
 - [Understand proof limitations](proof.md). A successful build alone

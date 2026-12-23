@@ -53,8 +53,8 @@ class ReleaseReadinessTests(unittest.TestCase):
 Name: pyrattl
 Version: 0.1.0
 Requires-Python: >=3.10
-Project-URL: Repository, https://github.com/QuicqDev/pyrattle
-Project-URL: Issues, https://github.com/QuicqDev/pyrattle/issues
+Project-URL: Repository, https://github.com/QuicqDev/PyRattle
+Project-URL: Issues, https://github.com/QuicqDev/PyRattle/issues
 License-Expression: MIT
 License-File: LICENSE
 Description-Content-Type: text/markdown

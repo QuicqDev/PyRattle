@@ -1,14 +1,24 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 (unreleased)
 
 - Standalone synchronous `run` and `run_json` retain the 0.0.1 behavior for
   negative deadlines (`subprocess.TimeoutExpired`), booleans and fractions.
   Malformed and nonfinite timeouts are rejected before launch.
 - The CLI points to build diagnostics for unconfirmed executables and
   reports missing test results without directing users to empty stderr.
+- Text and binary calls reject mixed input types before launch. See the
+  [input and timeout rules](docs/execution.md).
+- Added `run_bytes` for binary I/O, `Program` for reusable settings and
+  `pyrattl.toolchain.discover` for locating tools without automatic execution.
+- Added working directory, environment and output limits to bridge calls.
+  Exceeding a configured capture limit raises `OutputLimitExceeded`.
+- Keep existing text and JSON calls. See the
+  [migration examples and rollback steps](docs/compatibility.md).
 - Added the `pyrattl` CLI with redacted `doctor`, offline `init` and project
   commands for building, requesting verification and running tests.
+  Use `pyrattl --version` to identify the installation. Failure messages
+  suggest next steps without printing raw tool output.
 - Added cancellable text, bytes and JSON calls in `pyrattl.asyncio_bridge`.
 - Added `IncrementalTrials` to compare selected development trials with
   fresh Rattle state and surface discrepancies without a proof verdict.
@@ -18,7 +28,6 @@
   incremental trials with explicitly configured tools.
 - Added opt-in unproved compilation, lossless compiler diagnostics, source
   contract inspection and typed adapters for JSON programs.
-
 - Adopted the MIT license and included it in the wheel and source distribution.
 - Added a runnable quickstart, compatibility table, troubleshooting guide,
   contribution and security policies, and issue and pull request templates.

@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pyrattl"
-version = "0.0.1"
-description = "Run compiled Rattle programs from Python using text or JSON over standard I/O"
+version = "0.1.0"
+description = "Run compiled Rattle programs from Python using text, bytes or JSON over standard I/O"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -16,8 +16,8 @@ keywords = ["rattle", "subprocess", "json", "interop"]
 pyrattl = "pyrattl.cli:main"
 
 [project.urls]
-Repository = "https://github.com/QuicqDev/pyrattle"
-Issues = "https://github.com/QuicqDev/pyrattle/issues"
+Repository = "https://github.com/QuicqDev/PyRattle"
+Issues = "https://github.com/QuicqDev/PyRattle/issues"
 
 [tool.hatch.build.targets.sdist]
 exclude = ["/website/api-history/*.html", "/website/static/api", "/website/build"]
