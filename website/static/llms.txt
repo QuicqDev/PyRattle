@@ -1,6 +1,6 @@
 # PyRattle
 
-> PyRattle runs trusted programs from Python. Install and import `pyrattl`. PyPI 0.0.1 provides `run` and `run_json`. The 0.1.0 checkout is unreleased. Python bridge support covers CPython 3.10–3.15 on Ubuntu 24.04 x86-64. Native support is pending.
+> PyRattle runs trusted programs from Python. Install and import `pyrattl`. PyPI 0.1.0 is the published release. The 0.1.1 checkout is unreleased and updates package discovery metadata. Python bridge support covers CPython 3.10–3.15 on Ubuntu 24.04 x86-64. Native support is pending.
 
 ## Choose a guide
 

@@ -20,7 +20,7 @@ python -m pip install build==1.6.1 hatchling==1.33.0 ty==1.5.0
 ./scripts/check-typing.sh
 ```
 
-The script builds a fresh wheel and installs it without dependencies into
+The script builds a fresh 0.1.1 wheel and installs it without dependencies into
 a temporary environment outside the checkout. It verifies the installed
 marker and runs ty on a copy of [the consumer](../typing_tests/consumer.py)
 using that environment. The consumer is checked statically, so no Rattle

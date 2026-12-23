@@ -125,7 +125,6 @@ whether a particular Rattle program builds or is safe to run. Only run
 programs from people you trust because they can access your files.
 
 For a second exercise with the published package, try
-[exchanging text and structured data](first-run.md). The **unreleased
-0.1.0** source checkout adds tools for working with projects. If you're
+[exchanging text and structured data](first-run.md). The **published 0.1.0** release adds tools for working with projects. If you're
 setting up a project, see the [developer guide](developers.md) or the
 [guide for coding agents](agents.md).

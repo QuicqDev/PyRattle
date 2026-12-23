@@ -2,7 +2,7 @@
 
 From this directory, use the Python 3.10+ environment that ran
 `pyrattl init`. The starter needs `Program` and capture limits from the
-PyRattle checkout wheel or `pyrattl>=0.1.0` once released.
+the published `pyrattl>=0.1.0` wheel or a wheel built from the current checkout.
 
 ```sh
 python -I main.py --message "Hello"
