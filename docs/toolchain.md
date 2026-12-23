@@ -33,12 +33,12 @@ print(report.antt.version, report.antt.build)
 print(report.bazel.status, report.bazel.detail)
 ```
 
-Use native Bazel. [Bazelisk](https://github.com/bazelbuild/bazelisk#readme)
+Use [native Bazel 9.3.1](cli.md#choose-bazel) for PyRattle. [Bazelisk](https://github.com/bazelbuild/bazelisk#readme)
 can download Bazel even for a version query. Rattle's setup instructions
 install Bazelisk as `bazel`. A copy installed under that name cannot be
 identified by filename. Leave `bazel` unset unless you have verified that
 the file is native Bazel.
-Discovery skips paths named `bazelisk` and symlinks resolving to that name.
+Version probes skip paths named `bazelisk` and symlinks resolving to that name.
 An arbitrary wrapper can still run code or access the
 network. Verify the files before opting in. Probes inherit the environment
 and working directory, run without a shell with closed input, capture both

@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import math
+import os
 import subprocess
 import sys
 from collections.abc import Sequence
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import NoReturn
 
@@ -22,6 +25,13 @@ _FILES = (
 )
 
 
+_VERIFY_LIMIT = "Current evidence cannot establish verified status. Expect exit 1 even after a successful build."
+
+
+class _TemplateError(OSError):
+    """The packaged starter could not be read."""
+
+
 def init(destination: Path) -> None:
     """Create a new starter directory without executing any template code."""
     package = Path(__file__).resolve().parent
@@ -29,7 +39,10 @@ def init(destination: Path) -> None:
     if not source.exists() and package.parent.name == "src":
         source = package.parents[1] / "templates" / "starter"
     # Read the complete allowlist before touching the destination.
-    files = {name: (source / name).read_bytes() for name in _FILES}
+    try:
+        files = {name: (source / name).read_bytes() for name in _FILES}
+    except OSError as exc:
+        raise _TemplateError from exc
     destination.mkdir()
     (destination / "src").mkdir()
     for name, content in files.items():
@@ -41,11 +54,32 @@ class _Parser(argparse.ArgumentParser):
     def error(self, message: str) -> NoReturn:
         # argparse errors can include arbitrary argument values.
         self.print_usage(sys.stderr)
-        self.exit(2, "Invalid arguments. See --help for required options and syntax.\n")
+        detail = "Unknown option or unexpected argument. See --help for syntax."
+        if message.startswith("argument command:"):
+            detail = "Unknown command. See --help for available commands."
+        elif message.startswith("the following arguments are required:"):
+            required = message.partition(": ")[2].split(", ")
+            if all(
+                item in {"command", "destination", "target", "--bazel"}
+                for item in required
+            ):
+                detail = "Required arguments missing: " + ", ".join(required)
+        else:
+            for option in ("--root", "--bazel", "--rattle", "--antt", "--timeout"):
+                if message.startswith(f"argument {option}:"):
+                    detail = f"Supply a value for {option}."
+                    break
+        self.exit(2, detail + "\n")
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = _Parser(allow_abbrev=False, prog="python -m pyrattl", description=__doc__)
+    prog = "python -m pyrattl" if Path(sys.argv[0]).name == "__main__.py" else "pyrattl"
+    parser = _Parser(allow_abbrev=False, prog=prog, description=__doc__)
+    try:
+        release = version("pyrattl")
+    except PackageNotFoundError:
+        release = "unknown (source checkout)"
+    parser.add_argument("--version", action="version", version=f"pyrattl {release}")
     commands = parser.add_subparsers(dest="command", required=True)
     doctor = commands.add_parser(
         "doctor",
@@ -75,7 +109,11 @@ def _parser() -> argparse.ArgumentParser:
         ("test", "check a declared test target and report cache use"),
     ):
         command = commands.add_parser(
-            name, allow_abbrev=False, help=summary, description=summary
+            name,
+            allow_abbrev=False,
+            help=summary,
+            description=summary,
+            epilog=_VERIFY_LIMIT if name == "verify" else None,
         )
         command.add_argument("target", help="one explicit //pkg:name or //:name label")
         command.add_argument(
@@ -89,8 +127,7 @@ def _parser() -> argparse.ArgumentParser:
         )
         command.add_argument(
             "--timeout",
-            type=float,
-            default=300,
+            default="300",
             help="positive timeout in seconds (default: 300)",
         )
     return parser
@@ -114,7 +151,19 @@ def _doctor(args: argparse.Namespace) -> int:
         ("bazel", report.bazel),
     ):
         if tool.status in ("missing", "unusable"):
-            print(f"{name} {tool.status}. Supply --{name} with an executable file.")
+            if getattr(args, name) is None:
+                print(
+                    f"{name} {tool.status} on PATH. Supply --{name} with an executable file."
+                )
+            else:
+                cause = (
+                    "file not found"
+                    if tool.status == "missing"
+                    else "check file type and execute permissions"
+                )
+                print(
+                    f"{name} {tool.status}. --{name} {cause}. Relative paths start in the current directory."
+                )
             ok = False
         elif tool.status == "unsupported":
             print(f"{name} unsupported ({tool.version}). Use native Bazel 9.3.1.")
@@ -128,7 +177,9 @@ def _doctor(args: argparse.Namespace) -> int:
                 f"{name} version unknown. Check the trusted binary and its --version banner."
             )
             if name == "bazel":
-                print("Use native Bazel 9.3.1 and avoid Bazelisk.")
+                print(
+                    "Use native Bazel 9.3.1 for --bazel. Bazelisk may download tools."
+                )
             ok = False
         else:
             print(
@@ -138,28 +189,64 @@ def _doctor(args: argparse.Namespace) -> int:
 
 
 def _project(args: argparse.Namespace) -> int:
-    project = Project(args.root, bazel=args.bazel, timeout=args.timeout)
-    path = project.bazel
-    if (
-        path is None
-        or path.stem.lower() == "bazelisk"
-        or path.resolve().stem.lower() == "bazelisk"
-    ):
+    try:
+        timeout = float(args.timeout)
+        if not math.isfinite(timeout) or timeout <= 0:
+            raise ValueError
+    except ValueError:
         print(
-            "Supply trusted native Bazel with --bazel. Bazelisk may download tools.",
+            "--timeout requires a positive finite number of seconds.", file=sys.stderr
+        )
+        return 2
+    try:
+        project = Project(args.root, bazel=args.bazel, timeout=timeout)
+    except FileNotFoundError:
+        print("--root directory not found.", file=sys.stderr)
+        return 1
+    except NotADirectoryError:
+        print("--root must be a directory.", file=sys.stderr)
+        return 1
+    except OSError:
+        print("Cannot access --root. Check directory permissions.", file=sys.stderr)
+        return 1
+    path = project.bazel
+    assert path is not None
+    try:
+        resolved = path.resolve(strict=True)
+    except FileNotFoundError:
+        print(
+            "--bazel file not found. Relative paths start at --root.", file=sys.stderr
+        )
+        return 1
+    except (OSError, RuntimeError):
+        print(
+            "Cannot resolve --bazel. Check directories, permissions and links relative to --root.",
             file=sys.stderr,
         )
         return 1
+    if path.stem.lower() == "bazelisk" or resolved.stem.lower() == "bazelisk":
+        print(
+            "Supply trusted native Bazel 9.3.1 with --bazel. Bazelisk may download tools.",
+            file=sys.stderr,
+        )
+        return 1
+    if not path.is_file() or not os.access(path, os.X_OK):
+        print(
+            "--bazel must be an executable file. Relative paths start at --root.",
+            file=sys.stderr,
+        )
+        return 1
+    method = "check" if args.command == "verify" else args.command
+    hint = f"Rerun privately in Python with pyrattl.Project(root, bazel=path).{method}(target).command.stderr (may contain secrets)."
     if args.command == "build":
         result = project.build(args.target)
         if result.command.returncode:
-            print(
-                f"Build failed (Bazel exit {result.command.returncode}). Check local build diagnostics."
-            )
+            print(f"Build failed (Bazel exit {result.command.returncode}). {hint}")
             return 1
         if result.program is None:
             print(
-                "Build exited successfully without a confirmed executable. Check target outputs and Bazel events."
+                "Build exited successfully without a confirmed executable. Check target outputs and Bazel events. "
+                + hint
             )
             return 1
         print("Build succeeded. Executable located. Proof status unchecked.")
@@ -169,10 +256,22 @@ def _project(args: argparse.Namespace) -> int:
         print(
             f"Proof verdict: {report.verdict} (Bazel exit {report.command.returncode})"
         )
+        if report.verdict == "indeterminate":
+            print(_VERIFY_LIMIT)
+        if report.command.returncode:
+            print(hint)
         return int(report.verdict != "verified")
     tests = project.test(args.target)
+    if tests.status == "missing" and tests.command.returncode:
+        print(
+            f"Bazel failed (exit {tests.command.returncode}) without producing a test report. {hint}"
+        )
+        return 1
     print(f"Test status: {tests.status} (Bazel exit {tests.command.returncode})")
-    return int(tests.status not in ("passed", "cached"))
+    if tests.status in ("passed", "cached"):
+        return 0
+    print(hint)
+    return 1
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -191,14 +290,25 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "init":
             try:
                 init(args.destination)
-            except OSError:
-                print(
-                    "Cannot create starter. Check the installed template, parent permissions and that the destination is new.",
-                    file=sys.stderr,
+            except _TemplateError:
+                reason = (
+                    "Cannot read the starter template. Check the wheel installation."
                 )
-                return 1
-            print("Starter created. Review README.md before building //:program.")
-            return 0
+            except FileExistsError:
+                reason = "Destination already exists. Choose a new directory."
+            except FileNotFoundError:
+                reason = "Parent directory missing. Create it first."
+            except NotADirectoryError:
+                reason = "A parent path is not a directory."
+            except PermissionError:
+                reason = "Permission denied. Check parent directory permissions."
+            except OSError:
+                reason = "Cannot write starter files. Check disk space and permissions."
+            else:
+                print("Starter created. Review README.md before building //:program.")
+                return 0
+            print(reason, file=sys.stderr)
+            return 1
         try:
             validate_target(args.target)
         except ValueError:
@@ -206,7 +316,14 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "Expected one explicit //pkg:name or //:name target.", file=sys.stderr
             )
             return 2
-        return _project(args)
+        try:
+            return _project(args)
+        except OSError:
+            print(
+                "Cannot run --bazel. Check executable format and permissions, paths relative to --root and temporary directory access.",
+                file=sys.stderr,
+            )
+            return 1
     except subprocess.TimeoutExpired:
         print(
             "Bazel timed out. Check the workspace or adjust --timeout.", file=sys.stderr

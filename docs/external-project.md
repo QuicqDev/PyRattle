@@ -63,6 +63,8 @@ repository rules, fetch dependencies and write Bazel caches or a lockfile.
 [Upstream][setup] specifies x86-64 Linux with AVX2, 16 GiB RAM, about
 10 GB disk, network access, gcc and Bazelisk installed as `bazel`.
 [Bootstrapping][bootstrap] is separate and requires 32 GiB RAM.
+For PyRattle’s `--bazel`, use [native Bazel 9.3.1](cli.md#choose-bazel)
+instead of the upstream Bazelisk launcher.
 
 ```sh
 cd "$upstream/rattle/tests/outside" || exit 1
