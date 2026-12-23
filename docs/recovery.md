@@ -1,13 +1,34 @@
-# Release recovery and maintainer handoff
+# Release recovery
 
-This proposed handoff procedure awaits maintainer confirmation. The drill
-below used one operator and did not appoint a release lead or backup.
+**ASH1998 is the sole release lead.** No backup is required. If the lead
+is unavailable, leave publication on hold until the lead resumes. This
+assignment does not change independent PyPI approval requirements.
 
-**Hold publication on any unexplained failure.** The release lead owns the
-decision until a named backup acknowledges the handoff. Keep an incident
-record with UTC timestamps. Use the [private channel](../SECURITY.md) for
-suspected vulnerabilities or compromised artifacts. Keep secrets, raw logs
-and sensitive inputs out of public reports.
+**Hold publication on any unexplained failure.** Use the
+[private channel](../SECURITY.md) for suspected vulnerabilities or
+compromised artifacts. Keep secrets, raw logs and sensitive inputs out
+of public reports.
+
+## Pause and resume
+
+Before stopping, write a dated HOLD entry in a durable, access-controlled
+incident record outside the checkout and temporary build directories.
+Keep the evidence available beyond workflow artifact expiry. Record
+
+- UTC time, lead, incident ID, affected users or versions and next update
+- full source SHA, version, build origin, run URL, artifact ID, storage
+  location, filenames, trusted SHA-256 values and their source
+- failed step and exit status, observed hashes, sanitized logs, containment,
+  open reports and links to completed checks
+- upload and approval state, unresolved blockers and the next safe action.
+
+On restart, read the last entry in a fresh session. Confirm access, the
+clean checkout SHA, artifact provenance and both digests against the
+original record. Check the workflow and PyPI for any change in upload
+state. If evidence is missing or inconsistent, keep the hold and investigate.
+Repeat the failed check and clean install below. Append UTC results and
+remaining decisions without overwriting the failure. Clearing a copy
+incident only allows candidate testing to continue.
 
 ## Test a release candidate
 
@@ -45,8 +66,9 @@ and sensitive inputs out of public reports.
 4. Assign each report an owner and impact. Block on incorrect proof claims,
    security or integrity concerns, data loss, broken supported installations
    and serious regressions. Record affected versions, mitigation, reproducer,
-   fix commit and regression test. Have the backup repeat the failing case
-   on a fresh candidate and link passing evidence before clearing the report.
+   fix commit and regression test. ASH1998 repeats the failing
+   case on a fresh candidate and links passing evidence before clearing
+   the report.
    Document deferrals and rationale for lesser issues. Keep the hold while
    any blocker remains open. A final version needs its own checks and
    independent approval because a new workflow run rebuilds the artifacts.
@@ -66,7 +88,7 @@ and sensitive inputs out of public reports.
   Exact pins may still install yanked files. Have authorized maintainers
   assess a yank and record the decision and reason. Escalate suspected
   compromise privately and suspend further releases pending investigation.
-- **Resume** only after independent review of the evidence and
+- **Resume publication** only after independent review of the evidence and
   [publisher controls](security-review.md), including environment approvals,
   branch restrictions and trusted publisher binding. Use the protected
   workflow for a corrected, unused version. Verify the published digests,
@@ -74,63 +96,47 @@ and sensitive inputs out of public reports.
   case. Update the advisory or release notes, notify reporters and record
   follow-up owners and dates.
 
-## Practice the handoff offline
+## Rehearse recovery offline
 
-Use a trusted checkout and already installed [build tools](../.github/build-requirements.txt).
-For a local drill only, the outgoing maintainer creates the baseline below
-from the repository root in a POSIX shell. Use the checkout's actual version.
-Do not use locally computed hashes to authenticate downloaded candidates.
-
-```sh
-git rev-parse HEAD
-git status --short
-version=0.0.1
-dist=$(mktemp -d)
-python -m build --no-isolation --outdir "$dist"
-sha256sum "$dist/pyrattl-$version-py3-none-any.whl" "$dist/pyrattl-$version.tar.gz"
-```
-
-Record the two hashes as `wheel` and `sdist` in that order. Set those shell
-variables and inject damage into a temporary wheel copy.
+Use copies of an existing trusted candidate in a private drill directory.
+Check both against the saved build digests before starting. Record the
+checkout path and full SHA, absolute copy directory, version and both
+expected digests as described above. Use the same variables as in the
+candidate test. From the clean candidate checkout run
 
 ```sh
 python -I scripts/rehearse_recovery.py "$dist" "$version" "$wheel" "$sdist" --damage-wheel
 ```
 
-Expect exit 1 and **HOLD** naming the wheel before installation. Any other
-failure needs investigation. Pass the following record to the backup via a
-trusted channel. Never transfer credentials.
+Expect exit 1 and **HOLD** naming the wheel before installation. The script
+damages only its temporary copy and removes it on exit. Save the failure
+and next action, then close the shell. In a new shell restore the paths,
+version and hashes from the written record. Check the original files and
+copies again. Run the candidate command without `--damage-wheel` and
+record the exit status and smoke results. Investigate any other outcome.
 
-| Outgoing lead records | Incoming maintainer confirms |
-| --- | --- |
-| Lead, backup, UTC time, incident and next update | Acknowledgement, ownership and next action |
-| Commit, version, run or local build, artifact location, both hashes | Independent source and artifact checks |
-| Failure, exposure, mitigation, open reports and test evidence | Reproduction, disposition and remaining holds |
-| Approval state, required reviewers and escalation contact | Own access and independent reviewer availability |
+### Local drill on 2026-12-23 UTC
 
-The backup repeats the undamaged candidate command above in a fresh process
-using the recorded values and original files. Confirm the failed copy was
-isolated and the original hashes are unchanged. Record the result and read
-back the release decision. If access or evidence is missing, escalate to
-the repository owners and keep the hold.
-
-### Drill record, 2026-12-22 UTC
-
-One operator simulated both roles on Linux x86-64, Python 3.13.2, at
-`d1f147375f307a00e01d564eb4c4ea13059c56a5`. The local offline build used
-the release build requirements and produced these **drill-only** hashes.
+One operator used the unpublished 0.1.0 candidate at
+`7f5bc48703fa1dc1341304102912a3b37f8885ef` on Linux x86-64 with Python
+3.13.2. Both originals and copies matched the local build log
+`.venv/logs/digests`. These values apply only to this drill.
 
 | Local file | SHA-256 |
 | --- | --- |
-| `pyrattl-0.0.1-py3-none-any.whl` | `971860ad09dd2922f5cdd45703dfb39fb071ccc6b9a33c187ad57c29c8c0e76b` |
-| `pyrattl-0.0.1.tar.gz` | `daff094dee9cb7e7d94bcbeed1d02249f5e2fb8bf781afc8383c94458eadf7f3` |
+| `pyrattl-0.1.0-py3-none-any.whl` | `4eef5a5ebffbb2db9095c0b58ebd869e54b1c8077c68e30e8790c8db17f7bcfd` |
+| `pyrattl-0.1.0.tar.gz` | `2812a7061a6828c8a39f5f43692a03265f9fc0cc6167e4af14869ab6070c19df` |
 
-The lead observed HOLD and exit 1 for the damaged wheel and separately
-for an incorrect sdist reference hash. The backup role rechecked the
-unchanged originals and passed the clean installation and smoke checks.
-All 169 installed-wheel unit tests passed separately. This resolved the
-simulated copy incident only. **Release remains on hold.** The checkout
-[shares its version](installation.md) with an existing distribution.
-No Rattle build or proof was run at the [upstream pin](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md).
-Independent human handoff, live access checks, candidate announcement,
-real report disposition and publication remain outside this drill.
+- At 10:55:36 the sdist passed. The damaged wheel produced
+  `7a0a379616e4b34236464be2a779de8f2c60f3bc6679cdbb3674a72a6c6394d3`.
+  HOLD blocked installation with exit 1. The operator saved the incident,
+  checkout, version, digest manifest and failure output, then ended the session.
+- In a fresh shell the operator read the saved state, confirmed the clean
+  checkout and reverified both originals and copies. By 10:55:58 a fresh
+  offline virtual environment passed the wheel install, exact version,
+  `pip check`, text, JSON, Program, binary and local file lookup checks
+  with exit 0.
+
+Only the simulated copy failure was resolved. **Publication remains on
+hold.** No independent handoff, live integration, real report resolution,
+publication approval or upload occurred in this drill.
