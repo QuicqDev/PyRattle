@@ -54,6 +54,7 @@ class BinaryOutputs:
     sidecar: Path | None
     sidecar_sha256: str | None
     executable_sha256: str | None = None
+    bazel_configuration_id: str | None = None
 
 
 @dataclass(frozen=True)

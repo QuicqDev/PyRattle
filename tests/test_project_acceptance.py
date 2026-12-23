@@ -35,7 +35,7 @@ if Path(sys.argv[0]).name == "rattle":
     assert sys.argv[1:3] == ["build", "--unproved"]
     assert sys.argv[-1] == f"invalid={source.absolute()},core,std"
     syntax(source.absolute())
-    sys.exit(1)
+    sys.exit(124 if mode == "interrupted-compiler" else 1)
 
 command, label = sys.argv[1], sys.argv[-1]
 invocation = option("--invocation_id")
@@ -77,7 +77,13 @@ elif label in ("//invalid:invalid", "//proof:claim"):
         if mode!="unrelated-proof":
             path = "other" if mode=="wrong-source" else "proof"
             print("error: `main` has goals that proofs/ doesn't answer", file=sys.stderr)
-            print(f" --> {path}/src/main.rt:1:4\n    goal prove, line 1", file=sys.stderr)
+            print(f" --> {path}/src/main.rt:1:4", file=sys.stderr)
+            if mode == "trailing-text":
+                print("INFO: previous goal prove, line 1 : false", file=sys.stderr)
+            elif mode == "empty-goal":
+                print("    goal prove, line 1 : ", file=sys.stderr)
+            else:
+                print("    goal prove, line 1 : false", file=sys.stderr)
     event("targetCompleted",target,"completed",{})
 else:
     assert label in ("//:program","//skip:unchecked")
@@ -208,6 +214,9 @@ class ProjectAcceptance(unittest.TestCase):
             ("changed", b"Repeat build", "repeat"),
             ("rebuilt", b"Repeat build", "repeat"),
             ("stale", b"inconsistent failure events", "proof"),
+            ("trailing-text", b"unanswered prove!", "proof"),
+            ("empty-goal", b"unanswered prove!", "proof"),
+            ("interrupted-compiler", b"Expected a compiler error", "standalone"),
             ("wrong-source", b"unanswered prove!", "proof"),
             ("unrelated-proof", b"unanswered prove!", "proof"),
             ("cached-local", b"deliberate native test failure", "native"),

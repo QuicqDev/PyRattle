@@ -109,6 +109,7 @@ events = [
      "completed": {"success": True, "outputGroup": [{"name": "default", "inlineFiles": files}]}},
     {"id": {"buildFinished": {}}, "finished": {"exitCode": {"name": "SUCCESS"}}, "lastMessage": True},
 ]
+events[0]["children"] = [event["id"] for event in events[1:]]
 Path(args["--build_event_json_file"]).write_text("\\n".join(map(json.dumps, events)))
 print("verified")
 """
@@ -151,11 +152,19 @@ class CheckTests(unittest.TestCase):
             self.sidecar if self.data is not None else None,
             sha256(self.data).hexdigest() if self.data is not None else None,
             sha256(_BINARY).hexdigest(),
+            bazel_configuration_id="opt",
         )
 
     def test_current_and_cached_default_outputs(self) -> None:
         for data, status in (
             (_FOREIGN, "present"),
+            (
+                (
+                    b"this verdict is conditional: its proofs may use these axioms\n"
+                    b"\nPrim.Axiom.lem\n"
+                ),
+                "present",
+            ),
             (b"", "empty"),
             (None, "missing"),
             (b"\xff", "unreadable"),
@@ -209,6 +218,39 @@ class CheckTests(unittest.TestCase):
             self.assertEqual(report.freshness, "stale")
             self.assertIsNone(report.assumptions)
             path.write_bytes(original)
+
+    def test_conflicting_events_cannot_bind_assumptions(self) -> None:
+        result = self.project.build("//pkg:app")
+        record = self.lookup(result.target, result.invocation)
+        events = result.events
+        self.sidecar.with_name("other").write_bytes(_FOREIGN)
+        for stream, diagnostics in (
+            (events.replace(result.invocation.encode(), b"previous"), ()),
+            (events.replace(b'"opt"', b'"other"'), ()),
+            (events.replace(b'"children"', b'"unannounced"'), ()),
+            (events.replace(b"app.verdict.axioms", b"app"), ()),
+            (events.replace(b"app.verdict.axioms", b"other"), ()),
+            (events.replace(b"//pkg:app", b"//pkg:other"), ()),
+            (events, ("Rejected build outputs",)),
+            (b"", ()),
+        ):
+            with self.subTest(stream=stream, diagnostics=diagnostics):
+                report = proof_report(
+                    command=result.command,
+                    target=result.target,
+                    invocation=result.invocation,
+                    outputs=result.outputs,
+                    events=stream,
+                    build_diagnostics=diagnostics,
+                    inputs_digest="inputs",
+                    configuration_digest="configuration",
+                    bin_root=self.bin,
+                    binary_outputs=record,
+                )
+                self.assertEqual(report.freshness, "unbound")
+                self.assertIsNone(report.assumptions)
+                self.assertEqual(report.verdict, "indeterminate")
+                self.assertEqual(report.events, stream)
 
     def test_independent_record_unavailable(self) -> None:
         def unavailable(target: str, invocation: str) -> None:

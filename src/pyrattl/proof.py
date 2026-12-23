@@ -10,6 +10,8 @@ from stat import S_ISREG
 from typing import Literal
 
 from ._assumptions import AssumptionEvidence, BinaryOutputs, Build, collect
+from ._bep import _object, _records
+from .build import _default_outputs, _local_file
 from .compiler_diagnostics import Diagnostic, parse_diagnostics
 from .project import CommandResult, validate_target
 
@@ -103,6 +105,30 @@ def _digest(path: Path) -> str | None:
         return digest.hexdigest()
     except (OSError, ValueError):
         return None
+
+
+def _check_events(
+    events: bytes,
+    target: str,
+    invocation: str,
+    outputs: tuple[Path, ...],
+    configuration_id: str | None,
+) -> None:
+    """Cross-check trusted BEP records, including the announced event graph."""
+    if configuration_id is not None and not configuration_id.strip():
+        raise ValueError("Empty Bazel configuration ID")
+    files = _default_outputs(events, invocation, target)
+    for kind, identity, _, _ in _records(events):
+        if (
+            kind == "targetCompleted"
+            and identity.get("label") == target
+            and not identity.get("aspect")
+            and configuration_id is not None
+            and _object(identity.get("configuration")).get("id") != configuration_id
+        ):
+            raise ValueError("Bazel configuration differs from the proof record")
+    if len(files) != len(outputs) or {_local_file(f) for f in files} != set(outputs):
+        raise ValueError("Bazel default outputs differ from the proof record")
 
 
 def _bind(
@@ -211,19 +237,31 @@ def proof_report(
             executable_sha256 = binary_outputs.executable_sha256
         if (
             verdict != "skipped"
+            and not build_diagnostics
             and bin_root is not None
             and binary_outputs is not None
             and executable_sha256
         ):
-            freshness, evidence = _bind(
-                Build(
-                    target, invocation, bin_root, inputs_digest, configuration_digest
-                ),
-                binary_outputs,
-                outputs,
-                digests,
-                executable_sha256,
-            )
+            configuration_id = binary_outputs.bazel_configuration_id
+            try:
+                if events or configuration_id is not None:
+                    _check_events(events, target, invocation, outputs, configuration_id)
+            except (TypeError, ValueError, OSError, RecursionError) as error:
+                diagnostics.append(f"Proof event mismatch: {error}")
+            else:
+                freshness, evidence = _bind(
+                    Build(
+                        target,
+                        invocation,
+                        bin_root,
+                        inputs_digest,
+                        configuration_digest,
+                    ),
+                    binary_outputs,
+                    outputs,
+                    digests,
+                    executable_sha256,
+                )
         if verdict != "skipped" and freshness != "fresh":
             detail = evidence.status if evidence else freshness
             diagnostics.append(f"Assumption evidence is {detail}")
