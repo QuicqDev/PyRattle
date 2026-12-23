@@ -1,0 +1,90 @@
+name: Documentation
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      reviewed_sha:
+        description: Full 40-character SHA of the reviewed main commit
+        required: true
+        type: string
+
+permissions: {}
+
+# Serialize the whole publication so a slower build cannot deploy out of order.
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+       github.repository == 'QuicqDev/PyRattle')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Validate reviewed revision
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+        run: |
+          [[ "$REVIEWED_SHA" =~ ^[0-9a-f]{40}$ && "$REVIEWED_SHA" == "$GITHUB_SHA" ]]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Install website dependencies
+        working-directory: website
+        run: npm ci --no-audit
+      - name: Build and install this revision's wheel
+        run: |
+          python -m pip install --only-binary=:all: --require-hashes -r .github/build-requirements.txt
+          python -m build --wheel --no-isolation --outdir "$RUNNER_TEMP/dist"
+          python -m pip install --no-index --no-deps "$RUNNER_TEMP/dist/"*.whl
+      - name: Generate API reference
+        run: python website/scripts/build_api.py
+      - name: Build documentation
+        working-directory: website
+        run: |
+          npm run build
+          test -s build/index.html
+          test -s build/api/index.html
+          test -s "build/api/$GITHUB_SHA/index.html"
+          printf '%s\n' "$GITHUB_SHA" > build/revision.txt
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'QuicqDev/PyRattle'
+        with:
+          path: website/build
+
+  deploy:
+    needs: build
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      github.repository == 'QuicqDev/PyRattle' && inputs.reviewed_sha == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Confirm main still points to the reviewed revision
+        env:
+          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+        run: |
+          head=$(git ls-remote --exit-code https://github.com/QuicqDev/PyRattle.git refs/heads/main)
+          [[ "$REVIEWED_SHA" == "$GITHUB_SHA" && "$head" == "$GITHUB_SHA"$'\t'refs/heads/main ]]
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deployment
