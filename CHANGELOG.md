@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Negative timeouts now raise `ValueError` before launch. Previously, a
+  negative timeout could raise `subprocess.TimeoutExpired`. If you compute
+  time left until a deadline, pass `timeout=max(0, remaining)` to request
+  an immediate timeout when the deadline has passed.
 - Added the `pyrattl` CLI with redacted `doctor`, offline `init` and project
   commands for building, requesting verification and running tests.
 - Added cancellable text, bytes and JSON calls in `pyrattl.asyncio_bridge`.

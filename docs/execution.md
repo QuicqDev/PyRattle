@@ -27,6 +27,10 @@ before launch. Strings and booleans raise `TypeError`. Use `None` for no
 deadline on standalone calls. On [Program](program.md) methods, `None`
 inherits the configured timeout.
 
+For synchronous calls, even a finite timeout can exceed the operating
+system's wait limits and raise `OverflowError`. Use a realistic deadline
+or `None` for an unlimited wait on a standalone call.
+
 ## Child working directory and environment
 
 All three functions and their corresponding methods accept `cwd` and `env`
