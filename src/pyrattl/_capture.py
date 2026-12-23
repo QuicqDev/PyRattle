@@ -3,6 +3,7 @@
 import os
 import selectors
 import subprocess
+import sys
 import time
 from collections.abc import Mapping
 from typing import IO
@@ -18,6 +19,25 @@ class OutputLimitExceeded(subprocess.SubprocessError):
 
     def __str__(self) -> str:
         return f"{self.stream} exceeded its {self.limit}-byte limit"
+
+
+def validate_text_input(data: str | None) -> None:
+    if data is not None and not isinstance(data, str):
+        raise TypeError("input must be str or None; use run_bytes for bytes")
+
+
+def validate_binary_input(data: bytes | None) -> None:
+    if data is not None and not isinstance(data, bytes):
+        raise TypeError("input must be bytes or None; use run for text")
+
+
+def validate_timeout(timeout: float | None) -> None:
+    if timeout is None:
+        return
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
+        raise TypeError("timeout must be a number or None")
+    if not 0 <= timeout <= sys.float_info.max:
+        raise ValueError("timeout must be finite and nonnegative")
 
 
 def validate_limits(stdout_limit: int | None, stderr_limit: int | None) -> None:

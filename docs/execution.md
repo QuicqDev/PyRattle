@@ -4,6 +4,8 @@ Each call starts a fresh child process. Choose the function or matching
 `Program` method based on the program's standard I/O protocol.
 
 - `run(..., input=text)` uses UTF-8 and returns a `CompletedProcess[str]`.
+  Both stdout and stderr convert CRLF and lone CR to LF. Use `run_bytes`
+  for exact output.
 - `run_bytes(..., input=data)` accepts bytes and returns a
   `CompletedProcess[bytes]`. Both stdout and stderr preserve arbitrary bytes,
   including NUL, invalid UTF-8 and CRLF sequences.
@@ -11,11 +13,19 @@ Each call starts a fresh child process. Choose the function or matching
   the decoded JSON response. Use `program.run_json(payload, *args)` on a
   configured program.
 
-Text and binary calls give the child immediate EOF when input is omitted.
-They raise `subprocess.CalledProcessError` on a nonzero exit by default.
+Pass a `str` to `run` and `bytes` to `run_bytes`. Mixing the two raises
+`TypeError` before launch. Omitting input or passing `None` gives the child
+immediate EOF.
+Both functions raise `subprocess.CalledProcessError` on a nonzero exit by default.
 Pass `check=False` to inspect the return code and captured streams yourself.
-JSON calls always check the exit status. A timeout in seconds raises
-`subprocess.TimeoutExpired`.
+JSON calls always check the exit status.
+
+For sync and [async](async.md) calls, `timeout` is a finite, nonnegative
+number of seconds (`int` or `float`). Zero requests an immediate timeout. Expiry raises
+`subprocess.TimeoutExpired`. Negative or nonfinite values raise `ValueError`
+before launch. Strings and booleans raise `TypeError`. Use `None` for no
+deadline on standalone calls. On [Program](program.md) methods, `None`
+inherits the configured timeout.
 
 ## Child working directory and environment
 
