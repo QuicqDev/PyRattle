@@ -18,8 +18,8 @@ proof reporting. Python 3.10+ is required. The MIT-licensed wheel has no
 third-party runtime dependencies.
 
 When upgrading from 0.0.1, keep using `run` and `run_json` for text and
-single-document exchanges. Check [JSON input rules](json.md), especially
-non-finite floats, and use binary I/O for non-UTF-8 data. Set timeouts and
+single-document exchanges. As in 0.0.1, [JSON input](json.md) rejects non-finite
+floats before launch. Use binary I/O for non-UTF-8 data. Set timeouts and
 handle nonzero exits. Each call still launches a fresh process. Supply
 trusted executables and workspaces separately. They run with your permissions.
 No compiler or proved binary ships in the wheel. Unproved compilation needs
@@ -32,7 +32,8 @@ verdict evidence.
 Review the [support evidence](support.md), [migration examples](compatibility.md),
 [worker experiment](workers.md), [performance findings](performance.md),
 [redistribution assessment](redistribution.md) and [recovery drill](recovery.md).
-Record maintainer decisions separately. Proposed policies remain unconfirmed.
+The [compatibility policy](compatibility.md#release-and-support-policy) was
+adopted on 2026-12-23. Record other maintainer decisions separately.
 
 - [ ] Record the final reviewed main SHA and clean checkout status. Match
   0.1.0 in project metadata, changelog and workflow input. Update checkout-only

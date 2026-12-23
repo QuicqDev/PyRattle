@@ -6,13 +6,16 @@ import unittest
 from pathlib import Path
 
 import pyrattl
-from pyrattl import OutputLimitExceeded, Program, Project, run, run_bytes, run_json
-from pyrattl.project import Project as WorkspaceProject
-from pyrattl.proof import proof_report
+from pyrattl import run, run_json
 
 
 class PublicApiTests(unittest.TestCase):
+    """Keep checkout-only imports local so the bridge tests also run on 0.0.1."""
+
     def test_checkout_exports(self) -> None:
+        from pyrattl import Project
+        from pyrattl.project import Project as WorkspaceProject
+
         self.assertCountEqual(
             pyrattl.__all__,
             [
@@ -27,6 +30,8 @@ class PublicApiTests(unittest.TestCase):
         self.assertIs(Project, WorkspaceProject)
 
     def test_binary_echo_and_limit_through_both_entry_points(self) -> None:
+        from pyrattl import OutputLimitExceeded, Program, run_bytes
+
         args = (
             sys.executable,
             "-I",
@@ -47,6 +52,9 @@ class PublicApiTests(unittest.TestCase):
         )
 
     def test_successful_tool_output_cannot_certify_a_build(self) -> None:
+        from pyrattl import Project
+        from pyrattl.proof import proof_report
+
         project = Project(Path.cwd(), bazel=sys.executable, timeout=5)
         command = project.invoke("bazel", "-I", "-c", "print('verified')")
         command.check_returncode()
