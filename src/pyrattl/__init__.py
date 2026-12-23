@@ -41,6 +41,8 @@ def run(
     check: bool = True,
 ) -> subprocess.CompletedProcess[str]:
     """Run a local binary with UTF-8 I/O. Relative paths are local to the caller."""
+    _capture.validate_text_input(input)
+    _capture.validate_timeout(timeout)
     path = os.path.abspath(executable)
     if stdout_limit is not None or stderr_limit is not None:
         data = (
@@ -86,6 +88,8 @@ def run_bytes(
     check: bool = True,
 ) -> subprocess.CompletedProcess[bytes]:
     """Run a local binary with binary I/O. Relative paths are local to the caller."""
+    _capture.validate_binary_input(input)
+    _capture.validate_timeout(timeout)
     path = os.path.abspath(executable)
     if stdout_limit is not None or stderr_limit is not None:
         result = _capture.capture(
@@ -143,6 +147,7 @@ class Program:
         stderr_limit: int | None = None,
     ) -> None:
         """Make the executable path absolute in the current directory now."""
+        _capture.validate_timeout(timeout)
         _capture.validate_limits(stdout_limit, stderr_limit)
         self._executable = os.path.abspath(executable)
         self._args = args
