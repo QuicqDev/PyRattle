@@ -25,7 +25,7 @@ assert path.is_absolute() and not path.exists()
 assert path.parent.stat().st_mode & 0o077 == 0
 Path("location").write_text(str(path))
 mode = Path("mode").read_text()
-if mode != "missing":
+if mode not in ("missing", "failed-missing"):
     data = Path("fixture").read_bytes()
     path.write_bytes(data.replace(b"UUID", invocation.split("=", 1)[1].encode()))
 if mode == "malformed":
@@ -34,7 +34,7 @@ if mode == "interrupt":
     time.sleep(10)
 os.write(1, b"out")
 os.write(2, b"\\xff")
-sys.exit(2 if mode == "failure" else 0)
+sys.exit(2 if mode in ("failure", "failed-missing") else 0)
 """
 
 
@@ -216,7 +216,15 @@ class BuildTests(unittest.TestCase):
             path.write_bytes(b"existing")
             paths.append(path)
         before = [p.read_bytes() for p in paths]
-        self.assertEqual(self.reject("missing").events, b"")
+        for mode, status in (("missing", 0), ("failed-missing", 2)):
+            missing = self.reject(mode)
+            self.assertEqual(missing.events, b"")
+            self.assertEqual(
+                missing.diagnostics,
+                (
+                    f"Bazel exited with status {status} without writing build events. See command.stderr.",
+                ),
+            )
         failed = self.reject("failure")
         self.assertEqual(failed.command.returncode, 2)
         self.assertTrue(failed.events)

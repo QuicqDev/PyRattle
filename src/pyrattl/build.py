@@ -212,11 +212,20 @@ def build(project: Project, target: str) -> BuildResult:
             target,
         )
         try:
-            if not stat.S_ISREG(path.lstat().st_mode):
-                raise ValueError("Invalid Bazel event file")
-            events = path.read_bytes()
+            try:
+                if not stat.S_ISREG(path.lstat().st_mode):
+                    raise ValueError("Invalid Bazel event file")
+                events = path.read_bytes()
+            except FileNotFoundError:
+                pass
+            if not events:
+                raise ValueError(
+                    f"Bazel exited with status {command.returncode} without writing build events. See command.stderr."
+                )
             if command.returncode:
-                raise ValueError(f"Bazel exited with status {command.returncode}")
+                raise ValueError(
+                    f"Bazel exited with status {command.returncode}. See command.stderr."
+                )
             records = _default_outputs(events, invocation, target)
             outputs = tuple(_local_file(record) for record in records)
             executable = _published(outputs, target)

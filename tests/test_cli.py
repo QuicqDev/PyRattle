@@ -65,6 +65,75 @@ class CommandTests(unittest.TestCase):
                 self.invoke(2, *args)
         self.invoke(1, "build", "//:app", "--bazel", str(self.root / "missing"))
 
+    def test_specific_redacted_guidance(self) -> None:
+        self.assertIn("Unknown command", self.invoke(2, "private-token"))
+        self.assertIn("Unknown option", self.invoke(2, "doctor", "--private-token"))
+        self.assertIn("missing: --bazel", self.invoke(2, "build", "//:private-token"))
+        build = ("build", "//:private-token", "--bazel", "private-token")
+        for value in ("private-token", "nan", "0", "inf"):
+            self.assertIn(
+                "--timeout requires", self.invoke(2, *build, "--timeout", value)
+            )
+        missing = str(self.root / "missing")
+        self.assertIn(
+            "--root directory not found", self.invoke(1, *build, "--root", missing)
+        )
+        self.assertIn(
+            "--bazel file not found. Relative paths start at --root",
+            self.invoke(1, *build, "--root", str(self.root)),
+        )
+        self.assertIn(
+            "--rattle file not found. Relative paths start in the current directory",
+            self.invoke(1, "doctor", "--rattle", missing),
+        )
+        self.assertIn("already exists", self.invoke(1, "init", str(self.root)))
+        self.assertIn(
+            "Parent directory missing", self.invoke(1, "init", missing + "/demo")
+        )
+        self.assertFalse(any(self.root.iterdir()))
+        self.assertIn(
+            "--bazel must be an executable file",
+            self.invoke(1, "build", "//:app", "--bazel", str(self.root)),
+        )
+        file = self.root / "private-token"
+        file.touch()
+        self.assertIn(
+            "--root must be a directory", self.invoke(1, *build, "--root", str(file))
+        )
+        self.assertIn("not a directory", self.invoke(1, "init", str(file / "demo")))
+        self.assertIn("cannot establish verified", self.invoke(0, "verify", "--help"))
+        self.assertIn("pyrattl ", self.invoke(0, "--version"))
+        with patch.object(sys, "argv", [str(self.root / "pyrattl")]):
+            self.assertIn("usage: pyrattl ", self.invoke(0, "--help"))
+
+    @unittest.skipUnless(os.name == "posix", "executable scripts")
+    def test_failure_without_events(self) -> None:
+        self.executable(
+            "bazel",
+            """import sys
+print("private-token")
+print("ERROR: private-token", file=sys.stderr)
+sys.exit(7)
+""",
+        )
+        for command, method, message in (
+            ("build", "build", "Build failed"),
+            ("verify", "check", "failed"),
+            ("test", "test", "without producing a test report"),
+        ):
+            output = self.invoke(
+                1,
+                command,
+                "//:private-token",
+                "--root",
+                str(self.root),
+                "--bazel",
+                "bazel",
+            )
+            self.assertIn(message, output)
+            self.assertIn("exit 7", output)
+            self.assertIn(f".{method}(target).command.stderr", output)
+
     def test_starter_matches_repository_template(self) -> None:
         source = Path(__file__).resolve().parents[1] / "templates" / "starter"
         destination = self.root / "demo"
@@ -96,7 +165,7 @@ class CommandTests(unittest.TestCase):
         }
         destination = self.root / "demo"
         with patch.object(cli, "__file__", str(package / "cli.py")):
-            self.invoke(1, "init", str(destination))
+            self.assertIn("template", self.invoke(1, "init", str(destination)))
             self.assertFalse(destination.exists())
             for name in names | {"extra.pyc"}:
                 (source / name).write_bytes(name.encode())
@@ -199,7 +268,7 @@ print("private-token", file=sys.stderr)
             ("build", "success", 0, 0, "Executable located"),
             ("build", "wrong-target", 0, 1, "without a confirmed executable"),
             ("build", "success", 1, 1, "Build failed"),
-            ("verify", "success", 0, 1, "indeterminate"),
+            ("verify", "success", 0, 1, "cannot establish verified"),
             ("verify", "success", 1, 1, "failed"),
             ("test", "success", 0, 0, "passed"),
             ("test", "cached", 0, 0, "cached"),

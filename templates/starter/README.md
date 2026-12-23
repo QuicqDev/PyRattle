@@ -29,7 +29,10 @@ Use a trusted, complete upstream checkout at that revision with a compatible
 compiler already at `rattle/build/rattle`. Edit `MODULE.bazel` to point
 `../rattle` at the directory containing upstream's Rattle `MODULE.bazel`.
 On an upstream-supported Linux host with Bazelisk as `bazel`, run inside
-the copied project after reviewing all build inputs.
+the copied project after reviewing all build inputs. Bazelisk may download
+Bazel. For PyRattle's `--bazel` option, supply a separate trusted
+[native Bazel 9.3.1](https://github.com/QuicqDev/PyRattle/blob/main/docs/cli.md#choose-bazel)
+executable.
 
 ```sh
 bazel build //:program &&
