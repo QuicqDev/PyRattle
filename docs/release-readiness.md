@@ -83,6 +83,8 @@ installed. From the repository root on Linux, with artifacts in `dist/`:
 
 ```sh
 set -eu
+Before replacing the historical release, retain the reviewed 0.1.0 artifacts and hashes recorded in `docs/recovery.md`. The commands below inspect the new 0.1.1 candidate.
+
 wheel=dist/pyrattl-0.1.1-py3-none-any.whl
 sdist=dist/pyrattl-0.1.1.tar.gz
 sha256sum "$wheel" "$sdist"

@@ -139,7 +139,7 @@ export default function Home() {
           </nav>
           <section aria-labelledby="versions">
             <h2 id="versions">Versions and support</h2>
-            <p><Link to="/docs/installation/">PyPI 0.0.1</Link> is the published release of <code>pyrattl</code>. The repository checkout contains unreleased version <strong>0.1.0</strong>.</p>
+            <p><Link to="/docs/installation/">PyPI 0.1.0</Link> is the published release of <code>pyrattl</code>. The repository checkout contains unreleased version <strong>0.1.1</strong>.</p>
             <p>The Python bridge supports CPython 3.10–3.15 on Ubuntu 24.04 x86-64. Native Rattle execution and compiler support are still unverified.</p>
             <Link to="/docs/support/">Check the support matrix <span aria-hidden="true">→</span></Link>
           </section>

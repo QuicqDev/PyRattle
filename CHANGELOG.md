@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.1 (2026-12-23)
+## 0.1.1 (unreleased)
 
 - Expanded package discovery keywords for the Python bridge, Bazel integration and compiler tooling.
 

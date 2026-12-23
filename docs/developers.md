@@ -29,7 +29,7 @@ python -m venv .venv-release
 .venv-release/bin/python -I scripts/check_install.py
 ```
 
-**Published checkout · 0.1.0** adds binary I/O, reusable configuration,
+**Current checkout · 0.1.1** adds binary I/O, reusable configuration,
 capture limits, typed adapters, asynchronous calls and project tools.
 Install the local source with the dot in the second command.
 
@@ -82,7 +82,7 @@ Expected output
 ```text
 0.0.1 [1, 'ok', 7]
 unknown version: [1, 'error', 'invalid_request']
-0.1.0 [1, 'ok', 7]
+0.1.1 [1, 'ok', 7]
 unknown version: [1, 'error', 'invalid_request']
 ```
 

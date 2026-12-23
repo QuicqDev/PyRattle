@@ -153,7 +153,7 @@ of a Rattle build does not cover the Python caller or the data exchange.
 - [Count words in Rattle](https://github.com/QuicqDev/PyRattle/tree/main/examples/word_count) walks through a Python caller and a Rattle target. Compiler validation is pending.
 - [Build from an external Bazel project](https://github.com/QuicqDev/PyRattle/blob/main/docs/external-project.md) covers the handoff to Python.
 - [Run integration tests](https://github.com/QuicqDev/PyRattle/blob/main/docs/integration.md) with your own compiled `cat` fixture.
-- [Check Python types](https://github.com/QuicqDev/PyRattle/blob/main/docs/typing.md) using the published PyRattle wheel.
+- [Check Python types](https://github.com/QuicqDev/PyRattle/blob/main/docs/typing.md) using a wheel built from the current checkout.
 
 [Changelog](https://github.com/QuicqDev/PyRattle/blob/main/CHANGELOG.md)
 · [Contributing](https://github.com/QuicqDev/PyRattle/blob/main/CONTRIBUTING.md)
