@@ -62,7 +62,8 @@ class ProjectTests(unittest.TestCase):
             "import sys; sys.stdout.buffer.write(bytes([255])); sys.stderr.buffer.write(bytes([254])); sys.exit(9)",
         )
         result = project.invoke("bazel", *args)
-        self.assertEqual(result.argv, (sys.executable, *args))
+        self.assertTrue(Path(result.argv[0]).samefile(sys.executable))
+        self.assertEqual(result.argv[1:], args)
         with self.assertRaises(subprocess.CalledProcessError) as error:
             result.check_returncode()
         self.assertEqual(error.exception.cmd, result.argv)
