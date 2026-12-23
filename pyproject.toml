@@ -19,6 +19,9 @@ pyrattl = "pyrattl.cli:main"
 Repository = "https://github.com/QuicqDev/pyrattle"
 Issues = "https://github.com/QuicqDev/pyrattle/issues"
 
+[tool.hatch.build.targets.sdist]
+exclude = ["/website/api-history/*.html", "/website/static/api", "/website/build"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/pyrattl"]
 
