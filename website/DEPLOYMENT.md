@@ -7,8 +7,8 @@ prefix on links and assets.
 ## Review and release
 
 First confirm the site, lockfile, guides, API generator and reviewed
-`.github/workflows/pages.yml` are on `main`. Until that workflow lands,
-use the local build below. Pushes never trigger this workflow.
+`.github/workflows/pages.yml` are on `main`. Pushes never trigger
+this workflow.
 A maintainer must review the exact revision before dispatching a deployment. The SHA
 checks establish revision identity but cannot establish independent review.
 
@@ -17,7 +17,7 @@ request with independent review. The [bot](../docs/bot-pr.md) cannot submit
 workflow changes. Keep any bot proposal limited to non-workflow files.
 Leave the app permissions, federation policy and branch rules intact.
 
-Once enabled, every pull request builds the site with read-only repository access. To
+Every pull request builds the site with read-only repository access. To
 reproduce the build, start in the repository root with a clean Python 3.12
 virtual environment and Node 22.
 
@@ -38,8 +38,9 @@ permission. Pull requests never upload a Pages artifact.
 
 ## Preserve published API links
 
-Save the Pages artifact and full source SHA from each successful deployment
-before the artifact expires. Skip snapshot import for the first publication.
+On deployment day, save the trusted `github-pages` artifact from the successful
+run with its run URL, full source SHA and SHA-256 digest. The default retention
+period is one day. Verify the archive against the run's digest before extraction.
 Before any later deployment, including rollback, follow the
 [API retention guide](api-history/README.md). Pause deployment if the
 trusted artifact is missing.
@@ -62,9 +63,10 @@ and open the previous revision's `#pyrattl.Program.run_json` link.
    `reviewed_sha` and select **Run workflow** to publish.
 3. Follow the run through the `github-pages` environment. Only a dispatch on
    the original repository's `main` can upload `website/build`. The input must
-   match the run SHA. Immediately before publishing, the deploy job checks
-   the public remote branch again. If it moved, review the new tip and start
-   a fresh dispatch with its SHA.
+   match the run SHA. At the start of the deploy job, a point-in-time check
+   compares remote `main` with that SHA. If they differ, review the new tip
+   and dispatch again. After the check, `main` can advance while Pages
+   publishes the reviewed artifact.
 
 The separate deploy job uses the same run's artifact and only the Pages and
 OIDC write permissions. It runs no checkout or package scripts. Keep PyPI
@@ -80,12 +82,22 @@ trusted publishing restricted to the release workflow.
    failed requests and confirm the logo, stylesheet and scripts load under
    `/PyRattle/`.
 3. Compare [revision.txt](https://quicqdev.github.io/PyRattle/revision.txt)
-   with the run SHA. Follow the [API index](https://quicqdev.github.io/PyRattle/api/)
+   with the reviewed run SHA even if `main` has advanced.
+   Follow the [API index](https://quicqdev.github.io/PyRattle/api/)
    to that same full SHA. Open a symbol link, reload its fragment and return
    to the index. Recheck the previous revision and anchor when present.
 4. Search the reference for a visible symbol, then for a nonexistent name.
    Confirm the empty state and clear the query to restore all results. Record
    the run URL, SHA and results in the release notes or issue.
+
+## First publication
+
+On 2026-12-23, [run 51315873357](https://github.com/QuicqDev/PyRattle/actions/runs/51315873357)
+published [revision `d0727374a7abce54cdc0cd405c46185d225df40a`](https://quicqdev.github.io/PyRattle/api/d0727374a7abce54cdc0cd405c46185d225df40a/).
+The live revision and API page matched the artifact.
+
+- Archive SHA-256 `9dfbf4271922f4223393360ca488270c0cb3e4e09aafcea8cffdf4617620f885`
+- API page SHA-256 `bcea1aaf7703814ad778299558c223155e800ce2758c44d30668f329edc784b2`
 
 ## Failures and rollback
 
