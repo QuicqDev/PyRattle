@@ -19,7 +19,7 @@ python -I -c 'from importlib.metadata import version; print(version("pyrattl"))'
 | Result | Next action |
 | --- | --- |
 | `0.0.1` | Use the PyPI release for `run` and `run_json`. Skip the CLI checks. |
-| `0.1.0` | This is the unreleased checkout version. Match the wheel digest to the approved build and record its full Git commit before using checkout APIs. |
+| `0.1.0` | This is the published release. Match the wheel digest to the approved build and record its full Git commit before using checkout APIs. |
 | Missing package or unexpected version | Stop and report the interpreter and version mismatch. If package changes are authorized, use the [standalone First Run setup](first-run.md#install-the-pypi-release) for PyPI or [installation](installation.md) for the checkout. |
 
 The [supported Python bridge](support.md) covers CPython 3.10–3.15 on

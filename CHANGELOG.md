@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.1 (2026-12-23)
+
+- Expanded package discovery keywords for the Python bridge, Bazel integration and compiler tooling.
+
+## 0.1.0 (2026-12-23)
 
 - Standalone synchronous `run` and `run_json` retain the 0.0.1 behavior for
   negative deadlines (`subprocess.TimeoutExpired`), booleans and fractions.

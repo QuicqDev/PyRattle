@@ -19,7 +19,7 @@ STARTER_FILES = (
     "main.py",
     "src/main.rt",
 )
-INFO = "pyrattl-0.1.0.dist-info"
+INFO = "pyrattl-0.1.1.dist-info"
 METADATA = f"{INFO}/METADATA"
 ENTRY_POINTS = f"{INFO}/entry_points.txt"
 CONSOLE_SCRIPT = b"[console_scripts]\npyrattl = pyrattl.cli:main\n"
@@ -31,7 +31,7 @@ class ReleaseReadinessTests(unittest.TestCase):
     def setUp(self) -> None:
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.path = Path(directory.name) / "pyrattl-0.1.0-py3-none-any.whl"
+        self.path = Path(directory.name) / "pyrattl-0.1.1-py3-none-any.whl"
         self.root = ROOT
         src = ROOT / "src"
         self.files = {
@@ -51,7 +51,7 @@ class ReleaseReadinessTests(unittest.TestCase):
         )
         self.files[METADATA] = b"""Metadata-Version: 2.5
 Name: pyrattl
-Version: 0.1.0
+Version: 0.1.1
 Requires-Python: >=3.10
 Project-URL: Repository, https://github.com/QuicqDev/PyRattle
 Project-URL: Issues, https://github.com/QuicqDev/PyRattle/issues
@@ -180,7 +180,7 @@ Description-Content-Type: text/markdown
 
     def test_metadata_policy(self) -> None:
         for field, original, replacement in [
-            ("Version", b"0.1.0", b"0.0.1"),
+            ("Version", b"0.1.1", b"0.0.1"),
             ("Name", b"Name: pyrattl", b"Name: other"),
             ("Requires-Python", b">=3.10", b">=3.12"),
             ("Requires-Dist", b"Name:", b"Requires-Dist: extra\nName:"),

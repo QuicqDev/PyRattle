@@ -19,7 +19,7 @@ python -m venv .venv-release
 .venv-release/bin/python -I scripts/check_install.py
 ```
 
-For the **0.1.0 candidate**, use a fresh environment and the
+For the **published 0.1.0 release**, use a fresh environment and the
 [reviewed wheel](release-readiness.md#inspect-the-exact-distributions).
 Verify its SHA-256 against the approved build summary first.
 The `--checkout` flag checks additional APIs in the installed package.

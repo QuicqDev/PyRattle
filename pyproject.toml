@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pyrattl"
-version = "0.1.0"
+version = "0.1.1"
 description = "Run compiled Rattle programs from Python using text, bytes or JSON over standard I/O"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
-keywords = ["rattle", "subprocess", "json", "interop"]
+keywords = ["python", "rattle", "subprocess", "json", "interop", "bridge", "bazel", "compiler"]
 
 [project.scripts]
 pyrattl = "pyrattl.cli:main"
