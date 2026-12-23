@@ -78,6 +78,8 @@ and `bazel=` paths to override individual lookups without fallback.
 [Discovery](toolchain.md) runs nothing by default and does not configure
 Bazel or change which program the bridge runs. Even a version query to
 Bazelisk installed as `bazel` can download Bazel.
+For PyRattle’s `--bazel`, use [native Bazel 9.3.1](cli.md#choose-bazel)
+instead of the upstream Bazelisk launcher.
 
 ## Build Rattle from source if needed
 

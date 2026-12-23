@@ -20,11 +20,6 @@ is relative to the current directory unless absolute. Only use
 `--bazel` and queries only those selected files with `--version`. Rattle
 has no version flag at the [pinned revision](toolchain.md).
 
-Use native Bazel 9.3.1. A file named Bazelisk or a link resolving to that
-name is refused for execution because it may download Bazel. Renamed
-copies and other wrappers can still run arbitrary code or access the
-network. Check provenance yourself.
-
 Doctor returns zero when x86-64 Linux matches, all three tools are
 executable files and any requested probes return recognized versions
 with Bazel matching its pin. Unrequested versions can remain unknown.
@@ -35,6 +30,19 @@ compiler revision, AnTT compatibility or proof guarantee.
 Reports omit paths, target names, environment values, raw tool output,
 AnTT build stamps and exception text. Doctor shows recognized numeric
 versions. Use the [toolchain API](toolchain.md) for private investigation.
+
+## Choose Bazel
+
+Upstream's own setup and shell examples use Bazelisk installed as `bazel`.
+It may download Bazel even for a version query. For PyRattle's `--bazel`
+option, select a separate trusted **native Bazel 9.3.1** executable by path.
+This applies to doctor probes and to build, verify and test.
+Doctor resolves relative paths from the current directory. Project commands
+resolve them from `--root`. An absolute path works in both places.
+
+The CLI refuses to execute a file named `bazelisk` or a link resolving to
+that name. Renamed copies and other wrappers can still run arbitrary
+code or access the network. Check provenance yourself.
 
 ## Create a starter offline
 
@@ -78,3 +86,28 @@ Exit 1 indicates a failed check, insufficient evidence or an operational
 error such as a launch failure or timeout. Exit 2 indicates invalid usage.
 Help and successful initialization exit 0. Inspect the corresponding
 Python result locally for detailed diagnostics before sharing any logs.
+
+## Investigate a failure privately
+
+Use `pyrattl --version` for the installed package version. The CLI does
+not save a log. To inspect Bazel's error, rerun the operation in a private
+Python session with the same trusted root, native executable, target and
+timeout. This runs Bazel again and can change the workspace or caches.
+The Python API runs the executable you supply without the CLI's Bazelisk
+name check.
+
+```python
+from pyrattl import Project
+
+project = Project("demo", bazel="/opt/bin/bazel", timeout=300)
+result = project.build("//:program")
+result.command.returncode
+result.command.stderr
+```
+
+For `verify`, use `project.check("//:program")`. For `test`, use
+`project.test("//pkg:checks")` with your declared test label. Inspect
+`result.command.stdout` too if stderr is empty. Both are raw bytes and
+can contain credentials, paths or source text. Keep them out of shared
+logs and bug reports. A nonzero Bazel exit without events gives no test
+outcome. Investigate the Bazel failure first.
