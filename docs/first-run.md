@@ -6,17 +6,27 @@ You can try both calls without a repository checkout, Rattle, or Bazel.
 
 ## Install the PyPI release
 
-In an empty directory, run these commands in a POSIX shell. Use
-`pyrattl` (without a final `e`) for both installation and imports.
+On Ubuntu, open Files and go to your Home folder. Press **Ctrl+Shift+N**
+to make a new folder called `pyrattle-first-run`. If the name is taken,
+choose a fresh name. Open the empty folder, right-click the blank space
+and choose **Open in Terminal**. Keep this window open for the exercise.
+
+Run these commands one at a time. The first creates a private Python
+environment in the folder. The second downloads and installs the package
+from PyPI. Use `pyrattl` (without a final `e`) for both installation and
+imports. Stop if either command fails.
 
 ```sh
-python -m venv .venv
+python3 -m venv .venv
 .venv/bin/python -m pip install pyrattl==0.0.1
 ```
 
 ## Run the example
 
-Save this as `first_run.py` in the same directory using UTF-8.
+Open Ubuntu’s Text Editor and paste the following code into a new document.
+Press **Ctrl+Shift+S** to save it in the folder you just created. Use the
+name `first_run.py` with no extra `.txt` extension and keep the default
+UTF-8 encoding. Return to the same Terminal window after saving.
 
 ```python
 import sys
@@ -57,7 +67,18 @@ in UTF-8. The first assertion checks the entire text, including the newline.
 The second assertion checks the whole dictionary, including the value that
 travels as JSON `null` and comes back as Python `None`.
 
+## Clean up
+
+Close the editor and Terminal when you finish. To remove the exercise,
+open its folder in Files and press **Ctrl+H** to show hidden files.
+Check that it contains only `first_run.py` and the `.venv` folder you
+created. If so, return to Home and move the exercise folder to Trash.
+If you see anything unfamiliar, leave the folder in place.
+
 ## Troubleshooting
+
+- **Missing python3, venv or ensurepip** — Ask for help installing Python 3
+  and the matching `python3-venv` package on Ubuntu.
 
 - **No module named pyrattl** — Repeat the install command in the directory
   containing `.venv` and use `.venv/bin/python` for both commands.

@@ -45,7 +45,12 @@ module.exports = {
       theme: {customCss: './src/custom.css'},
     }],
   ],
+  headTags: [{
+    tagName: 'link',
+    attributes: {rel: 'alternate', type: 'text/plain', title: 'Guide index for agents', href: '/PyRattle/llms.txt'},
+  }],
   themeConfig: {
+    colorMode: {respectPrefersColorScheme: true},
     navbar: {
       title: 'PyRattle',
       logo: {alt: '', src: 'pyrattle.svg'},
@@ -53,6 +58,7 @@ module.exports = {
         {to: '/docs/', label: 'Guides', position: 'left'},
         // Use plain HTML to omit the external-link icon for this same-tab static page.
         {href: 'pathname:///api/', html: 'API', target: '_self', position: 'left'},
+        {href: 'pathname:///llms.txt', html: 'llms.txt', target: '_self', position: 'right'},
         {href: repository, label: 'GitHub', position: 'right'},
       ],
     },

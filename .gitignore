@@ -7,3 +7,4 @@ __pycache__/
 /website/.docusaurus/
 /website/build/
 /website/static/api/
+/website/static/markdown/

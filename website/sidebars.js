@@ -7,9 +7,9 @@ module.exports = {
       link: {
         type: 'generated-index',
         slug: '/',
-        description: 'Install the Python bridge, choose an executable and run your first process.',
+        description: 'Choose a guide for your role or try the Python bridge with a short example.',
       },
-      items: ['installation', 'first-run', 'execution', 'troubleshooting'],
+      items: ['start-here', 'first-run', 'developers', 'agents', 'installation', 'execution', 'troubleshooting'],
     },
     {
       type: 'category',

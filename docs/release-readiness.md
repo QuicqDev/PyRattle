@@ -46,7 +46,9 @@ on the final candidate before release.
 
 - [ ] ASH1998 is the sole release lead. No backup is designated. Record
   the [recovery drill](recovery.md) and disposition of blocking reports.
-  Confirm the dispatcher and independent approver before publication.
+  Only ASH1998 may dispatch for publication and personally approve the
+  deployment. The owner adopted this policy on 2026-12-23. Independent
+  Claude Opus artifact review is mandatory and grants no deployment rights.
 - [ ] Before authorized publication, finalize the candidate and preview
   wording and installation instructions in the README, which PyPI displays
   as the project description. Set the release date in the changelog. Rebuild
@@ -116,16 +118,41 @@ provenance, validate the sdist or confirm live links.
 
 ## Publication and follow-up
 
-- [ ] Confirm 0.1.0 is unused and verify the protected `pypi` environment,
-  required reviewers, main branch restriction and PyPI trusted publisher
-  binding for QuicqDev/PyRattle, `publish.yml` and `pypi`. Record evidence.
-  Only the publish job should receive OIDC write access.
-- [ ] An authorized maintainer must use the approved workflow on main.
-  A dry run defaults to publication disabled. A new dispatch rebuilds both
-  artifacts. Before approving publication, inspect the actual pending run's
-  artifact ID and repeat distribution, recovery and live integration checks
-  on those bytes. Retain the run URL, SHA, approvals, distributions and
-  hashes before the three-day artifact expiry.
+- [ ] Confirm 0.1.0 is unused. Check the effective main rules, required
+  reviews and checks, and GitHub **Settings → Environments → pypi**.
+  Require main only, ASH1998 as sole reviewer, no admin bypass and the
+  ability for ASH1998 to approve their own dispatch. Verify PyPI Trusted
+  Publishing for `pyrattl` binds `QuicqDev/PyRattle`, `publish.yml` and
+  `pypi`. Only the publish job gets OIDC write access. Never use a personal
+  or PyPI API token, automate approval or grant another party deployment access.
+- [ ] Obtain separate explicit user authorization for the version and reviewed
+  main SHA before dispatch. ASH1998 checks the tip and selects GitHub
+  **Actions → Publish pyrattl → Run workflow**, branch **main**, version
+  **0.1.0**, with **Request PyPI publication** checked. Leaving it unchecked
+  runs a rehearsal. Each dispatch rebuilds both files.
+- [ ] While **publish** waits for **pypi**, verify the run URL, ID, attempt,
+  actor, full SHA, version and successful build. Download **distributions**
+  from the run summary and match its artifact ID to the build upload.
+  Require exactly `pyrattl-0.1.0-py3-none-any.whl` and `pyrattl-0.1.0.tar.gz`.
+  Compare each SHA-256 to the build summary and reviewed candidate.
+  Repeat [distribution checks](#inspect-the-exact-distributions),
+  [recovery checks](recovery.md#test-a-release-candidate) and
+  [live integration](trusted-integration.md) on those bytes.
+- [ ] Give an independent Claude Opus reviewer read-only copies of both
+  live files, reviewed source and sanitized evidence without credentials.
+  Require independent hash computation, inspection of both archives against
+  source and assessment of the validation results. Record the model, UTC,
+  findings and explicit pass tied to the run, attempt, SHA, version,
+  artifact ID and both file hashes. A rehearsal or summary alone cannot pass.
+- [ ] Stop on failure, missing evidence, expiry or drift. Follow
+  [recovery](recovery.md). Any change to source, workflow, run, attempt,
+  artifact, hashes, controls or evidence requires renewed checks and fresh
+  Opus review. Renew authorization if its scope changes.
+- [ ] Only after a pass, ASH1998 personally rechecks the pending run and
+  evidence, selects **Review deployments → pypi → Approve and deploy**
+  in GitHub and records the decision, time and upload result. Preserve the
+  run details, distributions, hashes and review privately before the
+  three-day artifact expiry.
 - [ ] After publication compare both PyPI file hashes and verify attestations
   against the approved workflow and commit. Retain provenance. In a new
   environment install `python -m pip install --no-cache-dir --index-url https://pypi.org/simple pyrattl==0.1.0`.

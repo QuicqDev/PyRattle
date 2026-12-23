@@ -34,7 +34,7 @@ Wheel metadata reports pyrattl {{version}}. PyPI releases may expose fewer APIs.
     for (const section of document.querySelectorAll("section")) {
       section.hidden = !section.querySelector("article:not([hidden])");
     }
-    document.querySelector("output").textContent = count + " results";
+    document.querySelector("output").textContent = count === 1 ? "1 result" : count + " results";
   }
   search.addEventListener("input", filter);
   filter();

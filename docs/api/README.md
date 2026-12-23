@@ -25,7 +25,7 @@ The generator inspects the installed wheel and uses the supplied full
 Git commit as the directory name and page label. It cannot authenticate
 the wheel's origin. Rebuild in a fresh environment for each checkout.
 Use a dedicated output directory. Each run rewrites its `index.html`
-with links to all complete revision pages, sorted by commit hash. Keep
+with the current build first, followed by archived pages sorted by commit hash. Keep
 the directory between builds to retain older revisions. Open
 `dist/api/index.html` offline or serve the contents of `dist/api/` as a
 static site. Relative links also work under a project subdirectory.

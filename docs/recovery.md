@@ -1,8 +1,10 @@
 # Release recovery
 
 **ASH1998 is the sole release lead.** No backup is required. If the lead
-is unavailable, leave publication on hold until the lead resumes. This
-assignment does not change independent PyPI approval requirements.
+is unavailable, leave publication on hold until the lead resumes. Only ASH1998
+may publish. Follow the [release procedure](release-readiness.md#publication-and-follow-up)
+for explicit user authorization, independent Claude Opus review of the live
+wheel and sdist, then ASH1998's personal GitHub environment approval.
 
 **Hold publication on any unexplained failure.** Use the
 [private channel](../SECURITY.md) for suspected vulnerabilities or
@@ -71,7 +73,7 @@ incident only allows candidate testing to continue.
    the report.
    Document deferrals and rationale for lesser issues. Keep the hold while
    any blocker remains open. A final version needs its own checks and
-   independent approval because a new workflow run rebuilds the artifacts.
+   fresh Claude Opus review because a new workflow run rebuilds the artifacts.
 
 ## Respond to a failure
 
@@ -85,13 +87,16 @@ incident only allows candidate testing to continue.
   file inventory, hashes and attestations against the run before any retry.
   Treat any uploaded version as consumed. Warn affected users with the
   affected range, symptoms and a verified safe pin or feature workaround.
-  Exact pins may still install yanked files. Have authorized maintainers
-  assess a yank and record the decision and reason. Escalate suspected
+  Exact pins may still install yanked files. Have ASH1998 assess
+  a yank and record the decision and reason. Escalate suspected
   compromise privately and suspend further releases pending investigation.
-- **Resume publication** only after independent review of the evidence and
+- **Resume publication** only after rechecking the evidence and
   [publisher controls](security-review.md), including environment approvals,
   branch restrictions and trusted publisher binding. Use the protected
-  workflow for a corrected, unused version. Verify the published digests,
+  workflow for a corrected, unused version. Obtain separate explicit user
+  authorization before dispatch. Repeat Claude Opus review on the new
+  run and after any change. Keep publication on hold until it passes and
+  ASH1998 personally approves `pypi` in GitHub. Verify the published digests,
   attestations, clean exact-version install, quickstart and original failing
   case. Update the advisory or release notes, notify reporters and record
   follow-up owners and dates.

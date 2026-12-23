@@ -9,16 +9,24 @@ use isolated mode (`-I`) so the current directory cannot shadow the package.
 
 ```sh
 python -I -m pyrattl doctor
+```
+
+This checks the OS, architecture and executable files on `PATH` without
+launching any tools.
+
+**The next command runs external programs.** Use `--probe-versions` only
+with trusted executables. It runs the selected AnTT and Bazel files with
+`--version`. Verify their paths before continuing.
+
+```sh
 python -I -m pyrattl doctor --rattle /opt/rattle/build/rattle \
     --antt /opt/bin/antt --bazel /opt/bin/bazel --probe-versions
 ```
 
-The first command checks the OS, architecture and executable files on
-`PATH`. It launches no tools. Each explicit path replaces that lookup and
-is relative to the current directory unless absolute. Only use
-`--probe-versions` with trusted files. It requires an explicit `--antt` or
-`--bazel` and queries only those selected files with `--version`. Rattle
-has no version flag at the [pinned revision](toolchain.md).
+Each explicit path replaces the corresponding lookup on `PATH` and is
+relative to the current directory unless absolute. Probing requires an
+explicit `--antt` or `--bazel`. Rattle has no version flag at the
+[pinned revision](toolchain.md).
 
 Doctor returns zero when x86-64 Linux matches, all three tools are
 executable files and any requested probes return recognized versions

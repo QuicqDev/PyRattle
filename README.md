@@ -158,5 +158,6 @@ of a Rattle build does not cover the Python caller or the data exchange.
 
 [Changelog](https://github.com/QuicqDev/PyRattle/blob/main/CHANGELOG.md)
 · [Contributing](https://github.com/QuicqDev/PyRattle/blob/main/CONTRIBUTING.md)
+· [Release controls](https://github.com/QuicqDev/PyRattle/blob/main/docs/release-readiness.md#publication-and-follow-up)
 · [Security](https://github.com/QuicqDev/PyRattle/blob/main/SECURITY.md)
 · [MIT license](https://github.com/QuicqDev/PyRattle/blob/main/LICENSE)

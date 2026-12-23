@@ -1,0 +1,27 @@
+# PyRattle
+
+> PyRattle runs trusted programs from Python. Install and import `pyrattl`. PyPI 0.0.1 provides `run` and `run_json`. The 0.1.0 checkout is unreleased. Python bridge support covers CPython 3.10–3.15 on Ubuntu 24.04 x86-64. Native support is pending.
+
+## Choose a guide
+
+- [Start here](https://quicqdev.github.io/PyRattle/markdown/start-here.md) for the first steps.
+- [Developers](https://quicqdev.github.io/PyRattle/markdown/developers.md) for application integration.
+- [Agents](https://quicqdev.github.io/PyRattle/markdown/agents.md) for commands, expected results, stop conditions and permissions.
+- [First run](https://quicqdev.github.io/PyRattle/markdown/first-run.md) for a Python-only text and JSON example.
+
+## Match the installed code
+
+- [Installation](https://quicqdev.github.io/PyRattle/markdown/installation.md) covers separate release and checkout environments.
+- [Published site revision](https://quicqdev.github.io/PyRattle/revision.txt) gives the full Git commit for these guides.
+- [API by revision](https://quicqdev.github.io/PyRattle/api/) lists available source commits. Match the wheel's build record before using a signature.
+- [Support matrix](https://quicqdev.github.io/PyRattle/markdown/support.md) distinguishes bridge tests from native evidence.
+
+## Run and interpret checks
+
+- [CLI](https://quicqdev.github.io/PyRattle/markdown/cli.md) explains checkout commands and exit codes. Plain `python -I -m pyrattl doctor` checks discovery without launching tools.
+- [JSON protocol](https://quicqdev.github.io/PyRattle/markdown/json.md) describes a single request and reply.
+- [Resource limits](https://quicqdev.github.io/PyRattle/markdown/resources.md) cover timeouts and output capture.
+- [Troubleshooting](https://quicqdev.github.io/PyRattle/markdown/troubleshooting.md) explains process failures.
+- [Proof verdicts](https://quicqdev.github.io/PyRattle/markdown/proof.md) explain why build success alone cannot establish verification.
+
+Run only authorized executables and workspaces. They inherit your permissions and may access the network. Keep secrets and raw output private.
