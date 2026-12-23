@@ -9,6 +9,8 @@ from importlib import import_module
 from importlib.metadata import version
 from pathlib import Path
 
+REVISION = re.compile("[0-9a-f]{40}")
+
 MODULES = (
     "pyrattl",
     "pyrattl.adapter",
@@ -73,17 +75,44 @@ def render(revision: str) -> str:
     )
 
 
+def render_index(destination: Path) -> str:
+    revisions = sorted(
+        path.name
+        for path in destination.iterdir()
+        if REVISION.fullmatch(path.name) and (path / "index.html").is_file()
+    )
+    links = "\n".join(
+        f'<li><a href="{revision}/index.html"><code>{revision}</code></a></li>'
+        for revision in revisions
+    )
+    return f"""<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PyRattle API revisions</title>
+<style>body {{ font: 1rem/1.5 system-ui; max-width: 56rem; margin: auto; padding: 1rem; overflow-wrap: anywhere }}</style>
+<h1>PyRattle API revisions</h1>
+<p>Choose a source commit to search its API reference.</p>
+<ul>
+{links}
+</ul>
+</html>
+"""
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("revision", help="full Git commit of the installed source")
     parser.add_argument("destination", type=Path)
     args = parser.parse_args()
-    if not re.fullmatch("[0-9a-f]{40}", args.revision):
+    if not REVISION.fullmatch(args.revision):
         parser.error("expected a full lowercase Git commit hash")
     page = args.destination / args.revision / "index.html"
     contents = render(args.revision)
     page.parent.mkdir(parents=True, exist_ok=True)
     page.write_text(contents, encoding="utf-8")
+    index = args.destination / "index.html"
+    index.write_text(render_index(args.destination), encoding="utf-8")
     print(page)
 
 

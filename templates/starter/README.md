@@ -8,7 +8,7 @@ commands to build a standalone Python application archive.
 ```sh
 python -m pip install .
 work=$(mktemp -d)
-cp -R templates/starter "$work/demo"
+python -I -m pyrattl init "$work/demo"
 cd "$work"
 python -m zipapp demo -m main:main -o echo.pyz
 python -I echo.pyz --message "Hello, 雪"

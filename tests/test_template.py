@@ -1,4 +1,4 @@
-"""Build the copied starter and reference using the installed wheel."""
+"""Build the generated starter and reference using the installed wheel."""
 
 import re
 import shutil
@@ -56,10 +56,11 @@ class TemplateTests(unittest.TestCase):
                 name,
             )
 
-    def test_build_and_run_clean_copy(self) -> None:
+    def test_build_and_run_initialized_starter(self) -> None:
         with TemporaryDirectory() as directory:
             work = Path(directory)
-            project = shutil.copytree(ROOT / "templates" / "starter", work / "demo")
+            python(work, "-m", "pyrattl", "init", "demo")
+            project = work / "demo"
             for name in ("src/main.rt", "BUILD.bazel", "MODULE.bazel", ".bazelversion"):
                 self.assertTrue((project / name).is_file(), name)
             python(work, "-m", "zipapp", "demo", "-m", "main:main", "-o", "echo.pyz")
@@ -85,12 +86,23 @@ class TemplateTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             work = Path(directory)
             generator = str(API / "generate.py")
-            for revision in ("a" * 40, "b" * 40):
+            revisions = ("a" * 40, "b" * 40)
+            site = work / "site"
+            (site / ("c" * 40)).mkdir(parents=True)
+            (site / "other").mkdir()
+            (site / "other" / "index.html").touch()
+            for revision in reversed(revisions):
                 python(work, generator, revision, "site")
-            for revision in ("a" * 40, "b" * 40):
+            index = (site / "index.html").read_text(encoding="utf-8")
+            self.assertEqual(
+                re.findall(r'href="([^"]+)"', index),
+                [f"{revision}/index.html" for revision in revisions],
+            )
+            for revision in revisions:
                 page = work / "site" / revision / "index.html"
                 html = page.read_text(encoding="utf-8")
                 self.assertIn(revision, html)
+                self.assertIn('href="../index.html"', html)
                 self.assertIn('type="search"', html)
                 self.assertIn("stdout_limit", html)
                 ids = re.findall(r'<article id="([^"]+)">', html)
