@@ -19,12 +19,16 @@ cd rattle || exit 1
 bazel build //examples/zlib:programs --define=variant=faster || exit 1
 compress="$PWD/bazel-bin/examples/zlib/compress/compress"
 decompress="$PWD/bazel-bin/examples/zlib/decompress/decompress"
+test -x "$compress" && test -x "$decompress" || exit 1
+sha256sum "$compress" "$decompress" || exit 1
 ```
 
 ## Run the required check
 
-In the same shell, switch to the PyRattle checkout and activate a Python
-3.10+ environment with the PyRattle wheel installed.
+Follow the [isolated execution steps](live-validation.md#isolated-execution-3-4-14-18-24-67-71).
+From the reviewed PyRattle checkout, use Python 3.10+ with the verified
+wheel installed. Set `compress` and `decompress` to the absolute paths of
+the verified executables in the sandbox.
 
 ```sh
 python -I integration/zlib_run.py --required \
@@ -39,8 +43,9 @@ fail. Required mode also fails on skips, zero tests, errors or failures.
 The runner sends Python zlib streams to Rattle and decodes Rattle streams
 with Python zlib. It compares decoded bytes for empty input, all 256 byte
 values and 524,289 deterministic pseudorandom bytes. The last case exceeds
-the [CLI's 256 KiB read size](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/examples/zlib/cli/src/lib.rt)
-even after compression. Each call has a ten-second timeout. For invalid
+the [CLI's initial 512 KiB input buffer](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/examples/zlib/cli/src/lib.rt)
+even after Python compression. The CLI grows the buffer by at least 256 MiB
+when less than 256 KiB remains. Each call has a ten-second timeout. For invalid
 input the [decoder](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/examples/zlib/decompress/src/main.rt)
 must emit no stdout and exit with status 2. The runner checks both the
 `check=False` result and the default `subprocess.CalledProcessError`.

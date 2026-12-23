@@ -17,7 +17,7 @@ class RattleZlibTests(unittest.TestCase):
     decompress: Path
 
     def test_round_trips(self) -> None:
-        # Keep even the compressed stream larger than the CLI's 256 KiB read.
+        # Exceed the CLI's initial 512 KiB input buffer even after compression.
         payloads = {
             "empty": b"",
             "all bytes": bytes(range(256)),
