@@ -253,7 +253,10 @@ def run(project: RecordedProject, libraries: Path, *, allow_unproved: bool) -> N
                             "`main` has goals that proofs/ doesn't answer",
                             "`main` has goals that its tactic doesn't prove",
                         )
-                        and re.search(rb"\bgoal prove\b", d.raw) is not None
+                        and re.search(
+                            rb"(?m)^    goal prove(?:, line 1)? : [^\S\r\n]*\S", d.raw
+                        )
+                        is not None
                         for d in records
                     ),
                     "Expected an unanswered prove! goal in main",
@@ -336,7 +339,7 @@ def run(project: RecordedProject, libraries: Path, *, allow_unproved: bool) -> N
         )
     except CompileError as exc:
         project.diagnostics(exc.command, exc.diagnostics)
-        require(exc.command.returncode > 0, "Expected a compiler error")
+        require(exc.command.returncode == 1, "Expected a compiler error")
         check_syntax(exc.diagnostics, project.root / INVALID)
     else:
         raise ValueError("Standalone compiler accepted invalid source")

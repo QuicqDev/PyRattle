@@ -99,8 +99,8 @@ A zero exit requires all of these observations in sequence.
   invocations and build failures without published programs. The former
   reproduces the missing colon in [upstream's syntax fixture][syntax].
   The latter asks `main` to [prove false][claims] and requires the
-  unanswered `goal prove` diagnostic. Both reports say `failed`. The
-  diagnostics distinguish the two causes.
+  indented [goal line][goal] for `prove!` in that diagnostic. Both reports
+  say `failed`. The diagnostics distinguish the two causes.
 - `skip` builds a separate `proved = False` target. Its explicitly
   requested mode yields `skipped`. The report cannot independently
   attest which actions ran.
@@ -109,6 +109,7 @@ A zero exit requires all of these observations in sequence.
   Both the attempt and summary must be present and agree on zero cache
   hits, including remote hits.
 - `standalone` compiles the same invalid file with proofs skipped.
+  The [standalone CLI][finish] must return [exit status 1][failure].
   Both compiler paths must report an error expecting a colon in that
   file at line 1, column 18 with no code. The checks accept workspace
   relative and absolute spellings and reconstruct stderr byte for byte.
@@ -125,3 +126,6 @@ untrusted text. A passing run establishes no verified proof verdict.
 [syntax]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/tests/errors/syntax.stderr
 [claims]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/tests/prover/claims.sh
 [runner]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/bazel/run_tests.sh
+[goal]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/compiler/proving/proof-terms/src/terms/text.rt#L172
+[finish]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/compiler/cli/src/lib.rt#L51-L59
+[failure]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/library/third_party/rust/std/src/process.rt#L41

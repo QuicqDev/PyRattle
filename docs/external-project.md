@@ -66,7 +66,7 @@ repository rules, fetch dependencies and write Bazel caches or a lockfile.
 
 ```sh
 cd "$upstream/rattle/tests/outside" || exit 1
-bazel build --nobuild :program
+bazel build --nobuild :program || exit 1
 ```
 
 This is the [upstream check][module] for module resolution and target
@@ -89,10 +89,20 @@ Use the same workspace and build configuration for both Bazel commands.
 The [publish action][publish] names the file after the target, and
 [DefaultInfo][outputs] exposes it as the executable. In this root package
 the usual convenience path is `bazel-bin/program`. After success, pass
-the absolute path to Python in the same shell with `pyrattl` installed.
+the absolute path and SHA-256 to the [isolated execution step](live-validation.md#isolated-execution-3-4-14-18-24-67-71).
 
 ```sh
-python -I -c 'import sys, pyrattl; pyrattl.run(sys.argv[1], timeout=5)' "$bin_dir/program"
+sha256sum "$bin_dir/program" || exit 1
+```
+
+In the offline sandbox with `pyrattl` installed, set `program` to the
+verified copy’s absolute path. Require exit zero and both streams empty.
+
+```sh
+python -I -c 'import sys, pyrattl
+result = pyrattl.run_bytes(sys.argv[1], timeout=5)
+if result.stdout or result.stderr:
+    raise SystemExit("unexpected program output")' "${program:?}"
 ```
 
 Alternatively, `bazel run :program` requests a build and execution through

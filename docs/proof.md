@@ -54,6 +54,45 @@ with the record. A rejected output group leaves evidence unbound. Inspect
 `report.diagnostics` for errors such as a listed file missing on disk.
 Timestamps have no bearing on freshness.
 
+If your index records the Bazel configuration ID, pass it as
+`BinaryOutputs(..., bazel_configuration_id=...)`. This requires the matching
+`targetCompleted.configuration.id` in the current build event stream.
+Keep the independent configuration digest as well. The ID identifies a
+configured target within Bazel and cannot attest to all proof inputs.
+For offline reports with an event stream, use trusted local build events.
+PyRattle checks the announced event graph, invocation, target and default
+files again. Conflicting events or build diagnostics prevent binding.
+Offline records without a Bazel ID can still be inspected without events.
+
+## What the pinned build publishes
+
+The [verdict action][action] runs `rattle verdict`. Its primary output
+`NAME.verdict` is the executable. The [driver][driver] checks the program
+in memory and writes the compiled bytes. [Publication][publish] copies
+those bytes or the bytes of `NAME.unproved` to the same public path.
+
+| Configured binary | Driver or action | Default files |
+| --- | --- | --- |
+| Ordinary proved | `check_program` | `NAME`, plus a logic list when declared |
+| Foreign proved | `check_assuming` with `--image` | `NAME` and `NAME.verdict.axioms` |
+| Unproved, including hosted | Build or link without a verdict | `NAME` |
+
+The [foreign writer][hosted] emits the list before it writes the executable.
+A list alone cannot establish completion. The [ordinary rule][rules] can
+omit the list altogether. Neither the intermediate executable nor the
+default files contain a separate verdict record. The default output group
+does not identify which producer supplied the bytes to `RattlePublish`.
+
+For a live verdict, a trusted build service would need to associate the
+successful `RattleVerdict` result with the exact checked inputs, toolchain,
+options and scope, then bind its output to the input of `RattlePublish`
+and the published digests. On a cache hit it must identify the producer
+of the reused result and bind that result to the current configured target
+and invocation. A fresh log line may be absent. Account for trusted
+[prechecked dependencies][checked] as well. The pinned rules do not publish
+that chain in the default outputs. An output index alone can bind the
+assumptions file but cannot establish proof success.
+
 ## Interpret the verdict
 
 At [the pinned Rattle revision][rules], both
@@ -115,3 +154,8 @@ and an empty list both leave the absence of assumptions unproven.
 [trust]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md#with-foreign-code
 
 [rules]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/bazel/rules.bzl#L235-L252
+[action]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/bazel/proofs.bzl#L287-L291
+[driver]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/compiler/cli/rattle/src/proofs.rt#L513-L609
+[publish]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/bazel/rules.bzl#L204-L214
+[hosted]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/compiler/cli/rattle/src/hosted.rt#L23-L44
+[checked]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/bazel/checked.bzl#L4-L8
