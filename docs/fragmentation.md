@@ -14,7 +14,7 @@ the executable adapter with a Python child and checks for packet truncation.
 
 ## Run against the shared fixtures
 
-The checked-in [protocol directory](../protocol) contains the #23
+The checked-in [protocol directory](../protocol/) contains the #23
 `reference.py` and `fixtures.json`. Use the same absolute path to the
 [verified byte-count executable](protocol.md#replay-the-same-cases)
 as the [typed adapter](adapter.md).

@@ -1,4 +1,4 @@
-"""Build the website API pages after installing this checkout's wheel."""
+"""Build the website API and Markdown pages after installing this checkout's wheel."""
 
 import os
 import re
@@ -25,10 +25,11 @@ def verify_install(revision: str) -> None:
         wheel = distribution("pyrattl")
     except PackageNotFoundError:
         raise SystemExit("Install the current PyRattle wheel before building the API.")
-    package = Path(wheel.locate_file("pyrattl"))
+    package = wheel.locate_file("pyrattl")
     spec = find_spec("pyrattl")
     if (
-        not spec
+        not isinstance(package, Path)
+        or not spec
         or spec.origin != str(package / "__init__.py")
         or not wheel.read_text("WHEEL")
     ):
@@ -66,6 +67,30 @@ def restore_history(revision: str) -> None:
         (directory / "index.html").write_bytes(contents)
 
 
+def build_markdown(root: Path, revision: str) -> None:
+    """Mirror top-level guides so sibling .md links resolve on Pages."""
+    destination = root / "website/static/markdown"
+    destination.mkdir(parents=True, exist_ok=True)
+    for stale in destination.glob("*.md"):
+        stale.unlink()
+
+    def rewrite(match: re.Match[str]) -> str:
+        target = match[1]
+        if target == "api/README.md":
+            return "../api/"
+        path = target.removeprefix("../")
+        view = "tree" if (root / path.split("#")[0]).is_dir() else "blob"
+        return f"https://github.com/QuicqDev/PyRattle/{view}/{revision}/{path}"
+
+    # Only change link destinations. Keep shell paths and examples intact.
+    links = re.compile(r"(?<=\]\()(api/README\.md|\.\./[^)\s]+)(?=\))")
+    for guide in (root / "docs").glob("*.md"):
+        text = guide.read_text(encoding="utf-8")
+        (destination / guide.name).write_text(
+            links.sub(rewrite, text), encoding="utf-8"
+        )
+
+
 def main() -> None:
     revision = git("rev-parse", "--verify", "HEAD").decode().strip()
     verify_install(revision)
@@ -86,6 +111,7 @@ def main() -> None:
     page.write_text(
         reference.replace("</nav>", f" · {GUIDE}</nav>", 1), encoding="utf-8"
     )
+    build_markdown(ROOT, revision)
 
 
 if __name__ == "__main__":

@@ -75,24 +75,39 @@ def render(revision: str) -> str:
     )
 
 
-def render_index(destination: Path) -> str:
+def render_index(destination: Path, current: str) -> str:
     revisions = sorted(
         path.name
         for path in destination.iterdir()
-        if REVISION.fullmatch(path.name) and (path / "index.html").is_file()
+        if REVISION.fullmatch(path.name)
+        and (path / "index.html").is_file()
+        and path.name != current
     )
-    links = "\n".join(
-        f'<li><a href="{revision}/index.html"><code>{revision}</code></a></li>'
-        for revision in revisions
-    )
+    items = []
+    for revision in [current, *revisions]:
+        page = (destination / revision / "index.html").read_text(encoding="utf-8")
+        metadata = re.search(r"Wheel metadata reports pyrattl (\S+)\. ", page)
+        wheel = escape(metadata[1]) if metadata else "unknown"
+        label = "Current checkout" if revision == current else "Archived checkout"
+        items.append(
+            f"<li><strong>{label}</strong> · Wheel metadata: pyrattl {wheel}<br>"
+            f'<a href="{revision}/index.html"><code>{revision}</code></a></li>'
+        )
+    links = "\n".join(items)
     return f"""<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>PyRattle API revisions</title>
 <style>body {{ font: 1rem/1.5 system-ui; max-width: 56rem; margin: auto; padding: 1rem; overflow-wrap: anywhere }}</style>
 <h1>PyRattle API revisions</h1>
-<p>Choose a source commit to search its API reference.</p>
+<p>Choose the Git commit used to build your wheel. The current checkout
+is the source for this documentation build.</p>
+<p>Wheel versions alone cannot identify a PyPI release. For example, the
+<code>d072737</code> checkout reports 0.0.1 and includes <code>Program</code>.
+PyPI 0.0.1 provides <code>run</code> and <code>run_json</code> without
+<code>Program</code>.</p>
 <ul>
 {links}
 </ul>
@@ -112,7 +127,7 @@ def main() -> None:
     page.parent.mkdir(parents=True, exist_ok=True)
     page.write_text(contents, encoding="utf-8")
     index = args.destination / "index.html"
-    index.write_text(render_index(args.destination), encoding="utf-8")
+    index.write_text(render_index(args.destination, args.revision), encoding="utf-8")
     print(page)
 
 

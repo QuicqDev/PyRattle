@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import unittest
+from importlib.metadata import version
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -105,12 +106,33 @@ class TemplateTests(unittest.TestCase):
             (site / ("c" * 40)).mkdir(parents=True)
             (site / "other").mkdir()
             (site / "other" / "index.html").touch()
-            for revision in reversed(revisions):
-                python(work, generator, revision, "site")
+            python(work, generator, revisions[0], "site")
+            archived = site / revisions[0] / "index.html"
+            previous = archived.read_text(encoding="utf-8")
+            previous = re.sub(
+                r"Wheel metadata reports pyrattl \S+",
+                "Wheel metadata reports pyrattl 0.0.1.",
+                previous,
+            )
+            archived.write_text(previous, encoding="utf-8")
+            python(work, generator, revisions[1], "site")
+            self.assertEqual(archived.read_text(encoding="utf-8"), previous)
             index = (site / "index.html").read_text(encoding="utf-8")
             self.assertEqual(
                 re.findall(r'href="([^"]+)"', index),
-                [f"{revision}/index.html" for revision in revisions],
+                [f"{revision}/index.html" for revision in reversed(revisions)],
+            )
+            self.assertIn("PyPI 0.0.1", index)
+            self.assertIn(
+                "Archived checkout</strong> · Wheel metadata: pyrattl 0.0.1", index
+            )
+            self.assertIn(
+                f"Current checkout</strong> · Wheel metadata: pyrattl {version('pyrattl')}",
+                index,
+            )
+            self.assertIn(
+                '"1 result"',
+                (site / revisions[1] / "index.html").read_text(encoding="utf-8"),
             )
             for revision in revisions:
                 page = work / "site" / revision / "index.html"

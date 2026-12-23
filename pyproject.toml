@@ -20,7 +20,7 @@ Repository = "https://github.com/QuicqDev/PyRattle"
 Issues = "https://github.com/QuicqDev/PyRattle/issues"
 
 [tool.hatch.build.targets.sdist]
-exclude = ["/website/api-history/*.html", "/website/static/api", "/website/build"]
+exclude = ["/website/api-history/*.html", "/website/static/api", "/website/static/markdown", "/website/build"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pyrattl"]

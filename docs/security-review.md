@@ -124,17 +124,21 @@ build, revision, options, validation results and output digest together.
 - [Publishing](../.github/workflows/publish.yml) requires manual dispatch
   on main in the named repository. The read-only build checks project and
   version, tests the wheel built via the sdist and records both SHA-256
-  hashes. Publication defaults off. The separate `pypi` job downloads the
+  hashes. Publication defaults off. The `publish` job in `pypi` downloads the
   build's artifact by ID without checking out source and requests OIDC
   issuance and attestations. The summary hashes are available for review,
   with no explicit comparison against them in the publish job.
 - **Approval depends on external configuration.** Verify protected main,
-  required reviews and checks, independent `pypi` environment approval,
-  deployment branch restrictions and a PyPI trusted publisher bound to
-  this repository, workflow and environment. Confirm the run commit,
-  version, distribution contents and hashes before approval. Compare
-  published digests and attestations afterward. Neither the environment
-  name nor [CODEOWNERS](../.github/CODEOWNERS) establishes enforcement.
+  required reviews and checks, main-only deployment and the exact PyPI
+  Trusted Publisher binding in the [release procedure](release-readiness.md#publication-and-follow-up).
+  Only ASH1998 may dispatch for publication after explicit user authorization
+  and personally approve `pypi` in GitHub. GitHub permits self-review here.
+  Independent Claude Opus review of both live distributions is a mandatory
+  manual gate outside the workflow. The reviewer has no deployment authority.
+  Withhold approval on failure or drift and repeat review after changes.
+  Never automate approval or supply publishing tokens. Compare published
+  digests and attestations afterward. Neither the environment name nor
+  [CODEOWNERS](../.github/CODEOWNERS) establishes enforcement.
 
 ## Verification limits
 
