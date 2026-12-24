@@ -13,8 +13,9 @@ def main() -> None:
     args = parser.parse_args()
 
     request = {"message": "Hello from PyRattle", "values": [1, 2, 3]}
-    reply = run_json(args.executable, request, timeout=5)
-    if reply != request:
+    reply = run_json(args.executable, request, timeout=5, stderr_limit=0)
+    # Python equality alone would accept true in place of 1.
+    if json.dumps(reply, sort_keys=True) != json.dumps(request, sort_keys=True):
         raise SystemExit(f"Unexpected JSON reply: {reply!r}")
     print(json.dumps(reply, ensure_ascii=False))
 

@@ -39,7 +39,8 @@ absolute path of its `rattle/` directory and skip the clone and bootstrap.
 Install PyRattle as above. Use a fresh destination for the example.
 
 ```bash
-mkdir -p "$module/examples/word_count"
+mkdir -p "${module:?}/examples"
+mkdir "$module/examples/word_count"
 cp -R examples/word_count/{BUILD.bazel,src} "$module/examples/word_count/"
 (cd "$module" && bazel build --announce_rc --run_validations //examples/word_count:word_count)
 bin=$(cd "$module" && bazel info bazel-bin)
