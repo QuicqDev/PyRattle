@@ -32,7 +32,9 @@ The parser checks the [Bazel 9.3.1 event schema][bep] for a matching
 the process exit code and a final `lastMessage`. Build tool logs can follow
 the finish. The requested label must have one non-aspect completion.
 Summaries must match its configuration ID (`result.configuration`) and
-agree on the outcome.
+agree on the outcome. A successful target or build with a `failureDetail`,
+or a passing summary with failed logs, yields `indeterminate`. Each reported
+attempt needs positive [run, shard and attempt numbers][ids].
 
 When individual attempts are present, `result.attempt_cache_hits` counts
 each attempt with `cachedLocally` or `executionInfo.cachedRemotely` once.
@@ -59,3 +61,5 @@ No outcome establishes whether proofs ran or succeeded. This API has been
 tested with simulated Bazel output. Live toolchain validation is pending.
 
 [bep]: https://github.com/bazelbuild/bazel/blob/9.3.1/src/main/java/com/google/devtools/build/lib/buildeventstream/proto/build_event_stream.proto
+
+[ids]: https://github.com/bazelbuild/bazel/blob/9.3.1/src/main/java/com/google/devtools/build/lib/buildeventstream/BuildEventIdUtil.java#L236-L252

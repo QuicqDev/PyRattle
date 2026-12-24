@@ -28,8 +28,10 @@ enable proof checks by default. Target settings can change what gets checked.
 
 A successful build, including a cache hit, leaves the verdict
 `indeterminate` without sufficient evidence. The current report supports no
-evidence format that establishes `verified`. A `failed` verdict can mean the
-build itself failed. Inspect `report.command` for raw diagnostics.
+evidence format that establishes `verified`. A `failed` verdict requires a
+[confirmed target build failure](proof.md#interpret-the-verdict).
+Interrupted builds and incomplete failure reports stay `indeterminate`.
+Inspect `report.command` for raw diagnostics.
 `skipped` indicates omitted checks. Only accept `verified` when proof is
 required. The upstream revision linked here documents the expected rules.
 This call does not establish the workspace revision or tool versions.

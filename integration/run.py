@@ -14,14 +14,24 @@ class RattleCatTests(unittest.TestCase):
     cat: Path
 
     def test_text(self) -> None:
-        message = "Hello, 雪!\nSecond line\n"
+        message = (
+            "Hello, 雪!\nSecond line\n"
+            "non-BMP: 𝄞 🦊\n"
+            "embedded\x00NUL\n"
+            + ("chunked:0123456789abcdef" * 512)
+            + "\n"
+        )
         result = run(self.cat, input=message, timeout=5)
         self.assertEqual(result.returncode, 0)
         self.assertEqual(result.stderr, "")
         self.assertEqual(result.stdout, message)
 
     def test_json(self) -> None:
-        payload = {"items": ["雪", None, True, 7]}
+        payload = {
+            "items": ["雪", "𝄞", None, True, 7, "\x00"],
+            "empty": "",
+            "chunked": "0123456789abcdef" * 512,
+        }
         reply = run_json(self.cat, payload, timeout=5, stderr_limit=0)
         # Python container equality alone would accept 1 in place of true.
         self.assertEqual(

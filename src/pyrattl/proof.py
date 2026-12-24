@@ -107,6 +107,53 @@ def _digest(path: Path) -> str | None:
         return None
 
 
+def _check_failure(events: bytes, target: str, invocation: str) -> None:
+    """Require a failed configured target in this Bazel build."""
+    failed = finished = False
+    for kind, identity, field, data in _records(events):
+        if kind == "started":
+            if (
+                field != "started"
+                or data.get("uuid") != invocation
+                or data.get("command") != "build"
+            ):
+                raise ValueError("Unexpected Bazel invocation")
+        elif kind == "targetCompleted" and identity.get("label") == target:
+            aspect = identity.get("aspect", "")
+            if not isinstance(aspect, str):
+                raise TypeError("Invalid target aspect")
+            if aspect:
+                continue
+            config = _object(identity.get("configuration")).get("id")
+            if (
+                failed
+                or finished
+                or not isinstance(config, str)
+                or not config.strip()
+                or config == "none"
+                or field != "completed"
+                or data.get("success", False) is not False
+            ):
+                raise ValueError("Ambiguous failed target completion")
+            failed = True
+        elif kind == "buildFinished":
+            code = _object(data.get("exitCode"))
+            if (
+                not failed
+                or finished
+                or identity
+                or field != "finished"
+                or data.get("overallSuccess", False) is not False
+                or code.get("name") != "BUILD_FAILURE"
+                or type(code.get("code")) is not int
+                or code["code"] != 1
+            ):
+                raise ValueError("Inconsistent build failure")
+            finished = True
+    if not finished:
+        raise ValueError("Incomplete failure events")
+
+
 def _check_events(
     events: bytes,
     target: str,
@@ -118,7 +165,22 @@ def _check_events(
     if configuration_id is not None and not configuration_id.strip():
         raise ValueError("Empty Bazel configuration ID")
     files = _default_outputs(events, invocation, target)
-    for kind, identity, _, _ in _records(events):
+    for kind, identity, field, data in _records(events):
+        if kind == "buildFinished" and (
+            identity
+            or field != "finished"
+            or data.get("overallSuccess", True) is not True
+            or "failureDetail" in data
+            or type(_object(data.get("exitCode")).get("code", 0)) is not int
+        ):
+            raise ValueError("Conflicting Bazel finish")
+        if (
+            kind == "targetCompleted"
+            and identity.get("label") == target
+            and not identity.get("aspect")
+            and "failureDetail" in data
+        ):
+            raise ValueError("Conflicting target completion")
         if (
             kind == "targetCompleted"
             and identity.get("label") == target
@@ -215,10 +277,18 @@ def proof_report(
     freshness: Freshness = "unbound"
     verdict: Verdict
     if command.returncode:
-        verdict = "failed"
+        verdict = "indeterminate"
         diagnostics.append(f"Build failed with return code {command.returncode}")
-    elif actual_mode == "unproved" or (
-        requested_mode == "unproved" and actual_mode is None
+        if command.returncode == 1:
+            try:
+                _check_failure(events, target, invocation)
+            except (TypeError, ValueError, RecursionError) as error:
+                diagnostics.append(f"Proof event mismatch: {error}")
+            else:
+                verdict = "failed"
+    elif not build_diagnostics and (
+        actual_mode == "unproved"
+        or (requested_mode == "unproved" and actual_mode is None)
     ):
         verdict = "skipped"
         diagnostics.append("Proofs skipped")
@@ -235,20 +305,23 @@ def proof_report(
                 digests[path] = digest
         if executable_sha256 is None and binary_outputs is not None:
             executable_sha256 = binary_outputs.executable_sha256
-        if (
-            verdict != "skipped"
-            and not build_diagnostics
-            and bin_root is not None
-            and binary_outputs is not None
-            and executable_sha256
-        ):
-            configuration_id = binary_outputs.bazel_configuration_id
-            try:
-                if events or configuration_id is not None:
-                    _check_events(events, target, invocation, outputs, configuration_id)
-            except (TypeError, ValueError, OSError, RecursionError) as error:
-                diagnostics.append(f"Proof event mismatch: {error}")
-            else:
+        configuration_id = (
+            binary_outputs.bazel_configuration_id if binary_outputs else None
+        )
+        try:
+            if events or configuration_id is not None:
+                _check_events(events, target, invocation, outputs, configuration_id)
+        except (TypeError, ValueError, OSError, RecursionError) as error:
+            verdict = "indeterminate"
+            diagnostics.append(f"Proof event mismatch: {error}")
+        else:
+            if (
+                verdict != "skipped"
+                and not build_diagnostics
+                and bin_root is not None
+                and binary_outputs is not None
+                and executable_sha256
+            ):
                 freshness, evidence = _bind(
                     Build(
                         target,

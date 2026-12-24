@@ -165,7 +165,7 @@ class ProofTests(unittest.TestCase):
     def test_failed_command_ignores_remaining_files(self) -> None:
         self.command = replace(self.command, returncode=1, stderr=b"build error")
         report = self.report(self.record)
-        self.assertEqual(report.verdict, "failed")
+        self.assertEqual(report.verdict, "indeterminate")
         self.assertEqual(report.artifact_digests, ())
         self.assertIsNone(report.assumptions)
         self.assertIn("Build failed", report.diagnostics[0])

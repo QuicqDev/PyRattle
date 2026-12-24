@@ -1,14 +1,28 @@
 # Changelog
 
-## 0.1.2 (release candidate)
+## Unreleased
 
-- Added a short [beginner path](docs/beginner.md) and a separate
-  [maintainer documentation hub](docs/maintainer.md) for release, proof,
-  artifact and recovery procedures.
-- Added the [0.1.2 release checklist](docs/release-checklist-0.1.2.md), which
-  records the exact source, test, artifact, review and publication checks.
+- Improved the README bridge diagram with transparent icons and an accessible
+  text alternative.
+- GitHub release records are now created automatically after PyPI publication.
 
-## 0.1.1 (unreleased)
+## 0.1.2 (2026-12-24)
+
+- Improved `pyrattl doctor` diagnostics with clear tool status and next steps.
+- Added a preflight check for the Rattle build mount and documented the Stage 1
+  disk-exhaustion failure mode.
+- Added a Python error-handling guide and expanded beginner and maintainer
+  release documentation.
+- Added a working Python-to-Rattle JSON example and its integration fixture.
+- Completed the Python-to-Rattle word-count example and documented the
+  supported native toolchain requirements.
+- Added the 0.1.2 release checklist and updated the release-readiness checks.
+
+See the [0.1.1 to 0.1.2 commit range](https://github.com/QuicqDev/PyRattle/compare/v0.1.1...v0.1.2)
+for the complete change history. Native Rattle compiler validation remains
+unverified.
+
+## 0.1.1 (2026-12-23)
 
 - Expanded package discovery keywords for the Python bridge, Bazel integration and compiler tooling.
 

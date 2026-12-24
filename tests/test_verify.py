@@ -83,7 +83,7 @@ class VerifyTests(unittest.TestCase):
             bazel.chmod(0o700)
             report = verify(Project(root, bazel=bazel), "//:app")
 
-            self.assertEqual(report.verdict, "failed")
+            self.assertEqual(report.verdict, "indeterminate")
             self.assertEqual(report.command.argv[0], str(bazel))
             self.assertIn("build", report.command.argv)
             self.assertIn("//:app", report.command.argv)
@@ -226,6 +226,23 @@ class CheckTests(unittest.TestCase):
         self.sidecar.with_name("other").write_bytes(_FOREIGN)
         for stream, diagnostics in (
             (events.replace(result.invocation.encode(), b"previous"), ()),
+            (
+                events.replace(b'"exitCode":', b'"overallSuccess": false, "exitCode":'),
+                (),
+            ),
+            (
+                events.replace(
+                    b'"name": "SUCCESS"', b'"name": "SUCCESS", "code": false'
+                ),
+                (),
+            ),
+            (
+                events.replace(
+                    b'"success": true', b'"success": true, "failureDetail": {}'
+                ),
+                (),
+            ),
+            (events.replace(b'"exitCode":', b'"failureDetail": {}, "exitCode":'), ()),
             (events.replace(b'"opt"', b'"other"'), ()),
             (events.replace(b'"children"', b'"unannounced"'), ()),
             (events.replace(b"app.verdict.axioms", b"app"), ()),

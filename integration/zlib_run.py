@@ -28,23 +28,36 @@ class RattleZlibTests(unittest.TestCase):
                 result = run_bytes(
                     self.decompress, input=zlib.compress(data), timeout=10
                 )
+                self.assertEqual(result.stderr, b"")
                 self.assertEqual(result.stdout, data)
             with self.subTest(payload=name, encoder="Rattle"):
                 result = run_bytes(self.compress, input=data, timeout=10)
+                self.assertEqual(result.stderr, b"")
                 decoder = zlib.decompressobj()
                 self.assertEqual(decoder.decompress(result.stdout), data)
                 self.assertTrue(decoder.eof, "incomplete zlib stream")
                 self.assertEqual(decoder.unused_data, b"")
 
     def test_invalid_stream(self) -> None:
-        invalid = b"\x00\xff"
-        result = run_bytes(self.decompress, input=invalid, timeout=10, check=False)
-        self.assertEqual(result.returncode, 2)
-        self.assertEqual(result.stdout, b"")
-        with self.assertRaises(subprocess.CalledProcessError) as raised:
-            run_bytes(self.decompress, input=invalid, timeout=10)
-        self.assertEqual(raised.exception.returncode, 2)
-        self.assertEqual(raised.exception.stdout, b"")
+        stream = zlib.compress(b"payload")
+        cases = {
+            "invalid header": b"\x00\xff",
+            "truncated": stream[:-1],
+            "bad checksum": stream[:-1] + bytes([stream[-1] ^ 1]),
+        }
+        for name, invalid in cases.items():
+            with self.subTest(stream=name):
+                result = run_bytes(
+                    self.decompress, input=invalid, timeout=10, check=False
+                )
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, b"")
+                self.assertEqual(result.stderr, b"")
+                with self.assertRaises(subprocess.CalledProcessError) as raised:
+                    run_bytes(self.decompress, input=invalid, timeout=10)
+                self.assertEqual(raised.exception.returncode, 2)
+                self.assertEqual(raised.exception.stdout, b"")
+                self.assertEqual(raised.exception.stderr, b"")
 
 
 def main() -> int:
