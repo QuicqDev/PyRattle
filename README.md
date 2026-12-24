@@ -7,7 +7,7 @@
 <p align="center">Call compiled <a href="https://github.com/anthropics/rattle">Rattle</a> programs from Python with UTF-8 text, bytes, or JSON over standard I/O.</p>
 
 <p align="center">
-  <a href="https://pypi.org/project/pyrattl/"><img src="https://img.shields.io/pypi/v/pyrattl" alt="PyPI version"></a>
+  <a href="https://pypi.org/project/pyrattl/"><img src="https://img.shields.io/badge/pypi-v0.1.3-ea7233" alt="PyPI v0.1.3"></a>
   <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB" alt="Python 3.10+">
   <a href="https://github.com/QuicqDev/PyRattle/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-277A62" alt="MIT license"></a>
 </p>
