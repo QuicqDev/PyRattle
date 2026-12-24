@@ -1,0 +1,15 @@
+[
+  {"name":"empty", "limit":4096, "chunks":[], "error":"clean_eof"},
+  {"name":"zero empty", "limit":0, "chunks":[], "error":"clean_eof"},
+  {"name":"zero probe", "limit":0, "chunks":["0a"], "error":"too_large"},
+  {"name":"one LF", "limit":1, "chunks":["0a"]},
+  {"name":"split UTF-8 and CRLF", "limit":11, "chunks":["5b312c22e9","9b","aa225d","0d","0a"]},
+  {"name":"missing LF at limit", "limit":2, "chunks":["7b","7d"], "error":"truncated"},
+  {"name":"partial CRLF", "limit":8, "chunks":["7b7d","0d"], "error":"truncated"},
+  {"name":"embedded CR", "limit":8, "chunks":["7b0d7d0a"], "error":"invalid_frame"},
+  {"name":"second frame", "limit":8, "chunks":["310a","320a"], "error":"invalid_frame"},
+  {"name":"malformed bytes left to parser", "limit":3, "chunks":["ff","000a"]},
+  {"name":"exact limit", "limit":4096, "chunks":[{"hex":"20","repeat":4095},"0a"]},
+  {"name":"terminator over limit", "limit":4096, "chunks":[{"hex":"20","repeat":4096},"0a"], "error":"too_large"},
+  {"name":"malformed before probe", "limit":4096, "chunks":["ff0a0d",{"hex":"ff","repeat":4096}], "error":"too_large"}
+]
