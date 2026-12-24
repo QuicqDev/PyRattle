@@ -19,7 +19,15 @@ class Diagnostic:
     code: str | None = None
 
 
-_HEADER = re.compile(rb"^(error|note): ([^\r\n]+)", re.MULTILINE)
+# The pinned renderer currently emits ``error:`` and ``note:``.  Keep those
+# records exact, while accepting the code and severity spelling used by
+# compatible compiler frontends (for example ``error[E0308]:`` and
+# ``warning:``).  A header is recognized only at a line boundary so excerpts
+# containing the same text remain part of the preceding record.
+_HEADER = re.compile(
+    rb"^(error|warning|note|help)(?:\[([^\]\r\n]+)\])?: ([^\r\n]+)",
+    re.MULTILINE,
+)
 _NOTE_PREFIXES = (
     b"in the macro call at ",
     b"the borrow is at ",
@@ -50,9 +58,10 @@ def _record(raw: bytes, header: re.Match[bytes] | None) -> Diagnostic:
         return Diagnostic(raw, raw.decode("utf-8", errors="replace"))
 
     severity = header[1].decode("ascii")
-    message = header[2]
+    code = header[2].decode("utf-8", errors="replace") if header[2] else None
+    message = header[3]
     location = None
-    if severity == "error":
+    if severity in {"error", "warning", "help"}:
         rest = raw.partition(b"\n")[2]
         arrow = rest.partition(b"\n")[0].removesuffix(b"\r").lstrip(b" ")
         if arrow.startswith(b"--> "):
@@ -65,8 +74,8 @@ def _record(raw: bytes, header: re.Match[bytes] | None) -> Diagnostic:
 
     decoded = message.decode("utf-8", errors="replace")
     if location is None:
-        return Diagnostic(raw, decoded, severity)
-    return Diagnostic(raw, decoded, severity, *location)
+        return Diagnostic(raw, decoded, severity, code=code)
+    return Diagnostic(raw, decoded, severity, *location, code)
 
 
 def parse_diagnostics(stderr: bytes) -> tuple[Diagnostic, ...]:
