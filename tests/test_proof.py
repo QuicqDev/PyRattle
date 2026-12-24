@@ -76,6 +76,23 @@ class ProofTests(unittest.TestCase):
         with self.assertRaises(FrozenInstanceError):
             report.target = "//:other"  # ty: ignore[invalid-assignment]
 
+    def test_forged_success_with_fresh_assumptions_stays_indeterminate(self) -> None:
+        command = replace(self.command, stdout=b"verified\n")
+        report = proof_report(
+            command=command,
+            target=TARGET,
+            invocation="one",
+            outputs=(self.binary, self.sidecar),
+            actual_mode="proved",
+            inputs_digest="inputs",
+            configuration_digest="config",
+            bin_root=self.root,
+            binary_outputs=self.record,
+            executable_sha256=sha256(b"binary").hexdigest(),
+        )
+        self.assertEqual(report.freshness, "fresh")
+        self.assertEqual(report.verdict, "indeterminate")
+
     def test_cache_needs_current_binding(self) -> None:
         os.utime(self.sidecar, (1, 1))
         for invocation in ("one", "two"):
