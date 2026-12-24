@@ -47,7 +47,7 @@ module.exports = {
       type: 'category',
       label: 'Maintenance and releases',
       items: ['maintainer', 'support', 'security-review', 'redistribution', 'artifacts', 'proof',
-        'release-checklist-0.1.2', 'release-readiness', 'recovery', 'bot-pr'],
+        'release-checklist-0.1.3', 'release-checklist-0.1.2', 'release-readiness', 'recovery', 'bot-pr'],
     },
   ],
 };

@@ -138,7 +138,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("wheel", type=Path)
     parser.add_argument(
-        "--version", default="0.1.2", help="expected version (default 0.1.2)"
+        "--version", default="0.1.3", help="expected version (default 0.1.3)"
     )
     args = parser.parse_args()
     try:
