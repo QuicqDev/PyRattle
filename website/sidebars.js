@@ -2,14 +2,19 @@ module.exports = {
   guides: [
     {
       type: 'category',
-      label: 'Getting started',
+      label: 'Beginner path',
       collapsed: false,
       link: {
         type: 'generated-index',
         slug: '/',
         description: 'Choose a guide for your role or try the Python bridge with a short example.',
       },
-      items: ['start-here', 'first-run', 'developers', 'agents', 'installation', 'execution', 'troubleshooting'],
+      items: ['beginner', 'start-here', 'first-run', 'troubleshooting'],
+    },
+    {
+      type: 'category',
+      label: 'Application developers',
+      items: ['developers', 'agents', 'installation', 'execution'],
     },
     {
       type: 'category',
@@ -20,12 +25,12 @@ module.exports = {
       type: 'category',
       label: 'Rattle development',
       items: ['project', 'cli', 'toolchain', 'build', 'compiler', 'compiler_diagnostics',
-        'artifacts', 'external-project', 'testing', 'incremental'],
+        'external-project', 'testing', 'incremental'],
     },
     {
       type: 'category',
       label: 'Verification',
-      items: ['contracts', 'verify', 'proof', 'assumptions'],
+      items: ['contracts', 'verify', 'assumptions'],
     },
     {
       type: 'category',
@@ -41,7 +46,8 @@ module.exports = {
     {
       type: 'category',
       label: 'Maintenance and releases',
-      items: ['support', 'security-review', 'redistribution', 'release-readiness', 'recovery', 'bot-pr'],
+      items: ['maintainer', 'support', 'security-review', 'redistribution', 'artifacts', 'proof',
+        'release-checklist-0.1.2', 'release-readiness', 'recovery', 'bot-pr'],
     },
   ],
 };
