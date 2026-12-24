@@ -76,12 +76,12 @@ omit `executable` and append arguments to those saved at construction.
   errors can occur before a command record exists.
 
 The [inline types](typing.md) support static checking. A `float` annotation
-cannot express the timeout restrictions above. On CPython 3.13.2 with
-0.1.2, `typing.get_type_hints` without extra namespaces raises `NameError`
-on `Project.build`, `Project.test`, `Project.check` and
-`Project.check_incremental` because some names are imported only during
-type checking. Use `inspect.signature` to display these signatures without
-resolving the annotations.
+cannot express the timeout restrictions above. In pyrattl 0.1.0 through
+0.1.3, calling `typing.get_type_hints` without extra namespaces raises
+`NameError` on `Project.build`, `Project.test`, `Project.check` and
+`Project.check_incremental`. On those versions, use `inspect.signature` to
+display the signatures without resolving annotations. After 0.1.3,
+`typing.get_type_hints` resolves these methods without extra namespaces.
 
 ## Release and support policy
 
