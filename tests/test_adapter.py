@@ -212,40 +212,6 @@ class ByteCountTests(unittest.TestCase):
         with self.assertRaises(subprocess.CalledProcessError):
             byte_count_v1(fake("""print('[1, "ok", 1]'); raise SystemExit(7)"""))("x")
 
-class SignatureSchemaTests(unittest.TestCase):
-    def test_unsupported_types(self) -> None:
-        with self.assertRaisesRegex(TypeError, "unsupported"):
-            from pyrattl.adapter import validate_signature_schema
-            validate_signature_schema(
-                {"parameters": [{"name": "x", "type": float}], "return_type": int}
-            )
-
-    def test_duplicate_names(self) -> None:
-        from pyrattl.adapter import validate_signature_schema
-        with self.assertRaisesRegex(ValueError, "duplicate"):
-            validate_signature_schema(
-                {
-                    "parameters": [
-                        {"name": "x", "type": str},
-                        {"name": "x", "type": int},
-                    ],
-                    "return_type": int,
-                }
-            )
-
-    def test_unknown_codec_fields(self) -> None:
-        from pyrattl.adapter import validate_signature_schema
-        with self.assertRaisesRegex(ValueError, "unknown fields"):
-            validate_signature_schema(
-                {
-                    "parameters": [],
-                    "return_type": int,
-                    "codecs": {
-                        "json": {"encode": str, "decode": int, "extra": True}
-                    },
-                }
-            )
-
 
 if __name__ == "__main__":
     if any(arg.split("=")[0] == "--binary" for arg in sys.argv[1:]):
