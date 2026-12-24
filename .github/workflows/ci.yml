@@ -29,6 +29,10 @@ jobs:
         run: ruff check src tests
       - name: Check types
         run: ty check --python-version ${{ matrix.python-version }} src tests
+      - name: Test opt-in pytest plugin
+        env:
+          PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
+        run: python -m pytest -q tests/test_pytest_plugin.py
       - name: Build wheel
         run: python -m build --wheel --no-isolation --outdir "$RUNNER_TEMP/dist"
       - name: Install wheel in a clean environment
