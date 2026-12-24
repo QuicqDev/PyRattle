@@ -34,3 +34,12 @@ class GuideExamples(unittest.TestCase):
         code = guide.split("python -I -X utf8 - <<'PY'\n", 1)[1].split("\nPY\n", 1)[0]
         expected = guide.split("Expect exit 0 and one line, `", 1)[1].split("`", 1)[0]
         self.check_example(code, expected)
+
+    def test_first_run_transport_tutorial(self) -> None:
+        guide = (DOCS / "first-run.md").read_text(encoding="utf-8")
+        code = guide.split("```python\n", 1)[1].split("\n```", 1)[0]
+        self.check_example(code, "Hello, 雪!\nMontréal ['json-argv']")
+        self.assertIn("run_bytes", guide)
+        self.assertIn("Path(sys.executable).resolve()", guide)
+        self.assertIn("transport reference check", guide)
+        self.assertIn("does not compile a Rattle program", guide)

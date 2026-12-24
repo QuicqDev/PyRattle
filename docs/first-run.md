@@ -1,8 +1,9 @@
-# Send Unicode text and JSON with PyRattle
+# Exercise the text, bytes and JSON transports
 
 Use Python 3.10 or newer to send a message to a child process and read its
 reply. A second copy of Python will stand in for a compiled Rattle program.
-You can try both calls without a repository checkout, Rattle, or Bazel.
+You can try all three transport calls without a repository checkout, Rattle,
+or Bazel.
 
 ## Install the PyPI release
 
@@ -29,21 +30,48 @@ name `first_run.py` with no extra `.txt` extension and keep the default
 UTF-8 encoding. Return to the same Terminal window after saving.
 
 ```python
+from pathlib import Path
 import sys
 
-from pyrattl import run, run_json
+from pyrattl import run, run_bytes, run_json
 
-echo = ("-X", "utf8", "-c", "import sys; sys.stdout.write(sys.stdin.read())")
+python = str(Path(sys.executable).resolve())
+echo_text = (
+    "-I", "-X", "utf8", "-c",
+    "import sys; print(sys.argv[1], file=sys.stderr); "
+    "sys.stdout.write(sys.stdin.read())",
+    "text-argv",
+)
 
 message = "Hello, 雪!\n"
-result = run(sys.executable, *echo, input=message, timeout=5)
+result = run(python, *echo_text, input=message, timeout=5, check=False)
+assert result.args == [python, *echo_text]
+assert result.returncode == 0
 assert result.stdout == message
+assert result.stderr == "text-argv\n"
 print(result.stdout, end="")
 
+raw = b"zero\x00invalid-utf8-\xff\r\n"
+echo_bytes = (
+    "-I", "-c",
+    "import sys; sys.stderr.buffer.write(b'bytes-stderr'); "
+    "sys.stdout.buffer.write(sys.stdin.buffer.read())",
+    "bytes-argv",
+)
+result = run_bytes(python, *echo_bytes, input=raw, timeout=5, check=False)
+assert result.args == [python, *echo_bytes]
+assert result.returncode == 0
+assert result.stdout == raw
+assert result.stderr == b"bytes-stderr"
+
 request = {"city": "Montréal", "temperatures": [-3, 0, None]}
-reply = run_json(sys.executable, request, *echo, timeout=5)
-assert reply == request
-print(reply["city"], reply["temperatures"])
+json_argv = ("-I", "-X", "utf8", "-c", (
+    "import json, sys; request = json.load(sys.stdin); "
+    "print(json.dumps({'request': request, 'argv': sys.argv[1:]}))"
+), "json-argv")
+reply = run_json(python, request, *json_argv, timeout=5)
+assert reply == {"request": request, "argv": ["json-argv"]}
+print(reply["request"]["city"], reply["argv"])
 ```
 
 Run the file with the interpreter that installed PyRattle.
@@ -56,16 +84,25 @@ Expected output
 
 ```text
 Hello, 雪!
-Montréal [-3, 0, None]
+Montréal ['json-argv']
 ```
 
-Each call starts a fresh process. `sys.executable` points to your Python
-interpreter, and `*echo` tells it to copy standard input to standard output
-in UTF-8. The first assertion checks the entire text, including the newline.
+Each call starts a fresh process. `Path(sys.executable).resolve()` gives an
+explicit executable path, and each argument is a separate argv item. The
+`run` and `run_bytes` calls use `check=False` so their `returncode`, `stdout`
+and `stderr` can be inspected directly. Text output is decoded as UTF-8 and
+normalizes line endings. Bytes output preserves NUL, invalid UTF-8 and CRLF.
 
 `run_json` sends one [JSON line](json.md) and decodes the reply for you.
-The second assertion checks the whole dictionary, including the value that
-travels as JSON `null` and comes back as Python `None`.
+The final assertion checks both the JSON value and the explicit child argv.
+JSON calls always check the child status and return the decoded value rather
+than a `CompletedProcess`.
+
+This exercise is a **transport reference check**. It shows that the installed
+PyRattle wheel can launch a trusted child and carry text, bytes and JSON over
+standard streams. The Python child is only a stand-in. Passing this exercise
+does not compile a Rattle program, run Rattle tests, or establish a proof
+verdict for an executable.
 
 ## Clean up
 
