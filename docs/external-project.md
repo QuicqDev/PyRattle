@@ -13,25 +13,24 @@ the resulting program. The commands below are specific to this revision.
 
 ## Reproduce the source check offline
 
+Run `python -I scripts/check_pins.py` to compare [the pins](../tools/pins.json)
+with the support guide, starter Bazel version and manifest. PR and release
+tests run this check. Stop promotion on any mismatch. Before accepting an
+external checkout, also verify its Git revision, module Bazel version and
+all listed sources with the command below.
+
 Start at the PyRattle repository root. Set `upstream` to the root of an
 existing upstream Git checkout containing the `rattle/` subdirectory.
 This reads the current files without changing branches, fetching dependencies
-or running upstream code. It requires Git and GNU sha256sum.
+or running upstream code. It requires Git and Python 3.10+.
 
 ```sh
 upstream=/absolute/path/to/anthropics-rattle
-manifest="$PWD/tools/external-project.sha256"
-(
-    set -eu
-    cd "$upstream"
-    test "$(git rev-parse HEAD)" = 3237c1496bb7566637d2bacf51c67d8c984d4e56
-    cd rattle
-    sha256sum --check --strict "$manifest"
-)
+python -I scripts/check_pins.py --upstream "$upstream" || exit 1
 ```
 
-Expect exit status zero and 11 `OK` lines. A different revision stops the
-check before hashing. Missing or modified files fail the comparison.
+Expect exit status zero and `External project pins match`. A different revision stops the
+check before hashing upstream files. Missing or modified files fail the comparison.
 The [manifest](../tools/external-project.sha256) covers the fixture inputs
 and supporting sources cited here. It cannot establish the integrity of the
 whole checkout, local configuration, downloaded dependencies or compiler.

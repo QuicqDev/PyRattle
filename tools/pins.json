@@ -1,0 +1,9 @@
+{
+  "upstream_sha": "3237c1496bb7566637d2bacf51c67d8c984d4e56",
+  "bazel": "9.3.1",
+  "rule_hashes": {
+    "bazel/proofs.bzl": "50a5cab192cc073fe218fd8a126a0823d9c3009533435199add1f5a1050f555a",
+    "bazel/rules.bzl": "3d00293faee8817744c4a83e73daf2c01646e1b562a913e0c9623bbff8c2bd32"
+  },
+  "external_manifest": "7db9e37d647a516cffed0a6db16cc816e5b445cb46720cdc19d8b2b17bbabe95"
+}
