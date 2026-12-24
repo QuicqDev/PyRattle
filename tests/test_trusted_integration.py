@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 import platform
 import shlex
@@ -100,11 +101,15 @@ exec /bin/cat
             result = self.invoke(*self.args)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("Ran 2 tests", result.stderr)
-        first, second, third, fourth = self.log.read_text().splitlines()
-        self.assertEqual(first, second)
-        self.assertEqual(third, fourth)
-        self.assertNotEqual(first, third)
-        for path in (first, third):
+        lines = self.log.read_text().splitlines()
+        self.assertGreaterEqual(len(lines), 4)
+        self.assertEqual(len(lines) % 2, 0)
+        run_paths = [lines[index] for index in range(0, len(lines), 2)]
+        for index in range(0, len(lines), 2):
+            self.assertEqual(lines[index], lines[index + 1])
+        self.assertEqual(len(run_paths), 2)
+        self.assertNotEqual(run_paths[0], run_paths[1])
+        for path in run_paths:
             self.assertEqual(Path(path).parent, Path("/tmp"))
             self.assertFalse(Path(path).exists())
 
@@ -124,6 +129,44 @@ exec /bin/cat
         self.cat.chmod(0o600)
         self.assertNotEqual(self.invoke(*self.args).returncode, 0)
         self.assertFalse(self.log.exists())
+
+    def test_result_is_machine_readable_and_build_is_not_claimed(self):
+        result_path = self.root / "result.json"
+        result = self.invoke(*(self.args + ["--result-json", str(result_path)]))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result_path.read_text())
+        self.assertEqual(report["stages"], {"build": "not_run", "execution": "passed"})
+        self.assertIn("input-verification", report["passed"])
+        self.assertEqual(report["failed"], [])
+        self.assertEqual(report["skipped"], [])
+
+    def test_network_fixture_runs_inside_networkless_sandbox(self):
+        if not Path("/usr/bin/bwrap").is_file():
+            self.skipTest("bubblewrap is unavailable")
+        self.cat.write_text(
+            "#!/bin/sh\n"
+            "python3 -c \"import socket; socket.create_connection(('1.1.1.1', 80), 1)\" 2>/dev/null\n"
+            "test $? -ne 0\n"
+            "exec /bin/cat\n"
+        )
+        self.cat.chmod(0o700)
+        self.args[-1] = hashlib.sha256(self.cat.read_bytes()).hexdigest()
+        args = self.args + ["--require-network-isolation"]
+        result = self.invoke(*args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_timeout_kills_descendants_in_process_group(self):
+        pid_file = self.root / "child.pid"
+        self.cat.write_text(
+            f"#!/bin/sh\n(sleep 60) & echo $! > {pid_file}\nexec /bin/cat\n"
+        )
+        self.cat.chmod(0o700)
+        self.args[-1] = hashlib.sha256(self.cat.read_bytes()).hexdigest()
+        result = self.invoke(*(self.args + ["--timeout", "1"]))
+        self.assertNotEqual(result.returncode, 0)
+        child_pid = int(pid_file.read_text())
+        with self.assertRaises(ProcessLookupError):
+            os.kill(child_pid, 0)
 
     def test_failed_required_suite_fails_runner(self):
         self.cat.write_text("#!/bin/sh\nexit 1\n")

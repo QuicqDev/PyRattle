@@ -1,74 +1,71 @@
 # Trusted Rattle integration
 
-This opt-in local check runs the [required bridge tests](integration.md)
-with a prebuilt Rattle `cat`. Live verification for #14 is pending a
-provisioned host and a reviewed executable. No workflow runs this command.
+This command runs the committed bridge tests against a digest-approved Rattle
+`cat` executable. The build and execution stages are separate. A trusted build
+job produces the executable and records its SHA-256. This runner verifies the
+approved commit, its own source, and the fixture digest, then executes the
+committed `integration/run.py`. It never downloads, compiles, restores a PR
+artifact, or publishes anything.
 
-## Prepare a trusted run
+## Acceptance criteria and status
 
-- Use a disposable x86-64 Linux host with AVX2, Python 3.10+, Git at
-  `/usr/bin/git` and an executable, private-to-the-job `/tmp`. Use an
-  unprivileged account. Keep untrusted jobs, shared writable volumes,
-  credential files, agent sockets, cloud metadata and publishing access
-  (including OIDC) off the host. Disable network access during testing.
-- Select an independently reviewed full PyRattle commit. Use a fresh
-  checkout of that commit and a clean virtual environment containing the
-  verified wheel built from the same commit. Check the runner **before**
-  launching it. Never run a script from an unreviewed branch or take the
-  approved revision from the checkout under test.
-- Obtain the standalone executable for
-  [`//tests/programs/cat`](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md)
-  from a trusted build of anthropics/rattle at
-  `3237c1496bb7566637d2bacf51c67d8c984d4e56`. Require its SHA-256 from
-  an independently trusted build record. Keep the build separate and use
-  fresh, job-private AnTT and Bazel caches. Disable shared remote caches
-  and never restore artifacts or caches from PR jobs. Upstream warns that
-  [forged caches can bypass checks](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/README.md#security-considerations).
+- **Real tests on trusted revisions** are enforced by the full commit check,
+  committed suite extraction, fixture digest check, and required test mode. A
+  stand-in such as `/usr/bin/cat` exercises only the harness and is not native
+  evidence. Native evidence remains pending until a verified compiler artifact
+  is supplied.
+- **Cache and credential isolation** are enforced by having no persistent cache
+  option. Build caches belong to the separate trusted build job and must be
+  fresh, private, and unavailable to PR jobs. Forged caches can bypass checks,
+  as upstream documents in its [security considerations](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/README.md#security-considerations).
+  The execution environment has an allowlisted PATH and fresh private state.
+  Credentials, proxy variables, Python paths, and build-cache variables are not
+  inherited.
+- **Resource limits** are enforced for CPU, address space, output file size,
+  open files, wall time, and the complete process group. With
+  `--require-network-isolation`, bubblewrap runs the suite in a read-only,
+  networkless namespace with an empty temporary filesystem and no capabilities.
+  A host supervisor or cgroup must still bound whole-job disk, memory, and
+  cleanup after interruption.
+- **Machine-readable results** are written with `--result-json`. The result has
+  `passed`, `failed`, and `skipped` arrays plus `build` and `execution` stage
+  values. The build stage is `not_run` because this command consumes a prebuilt
+  artifact. Required mode turns any skip or zero-test suite into a failure.
+  A skipped check is never reported as passed.
 
-## Test the sandbox before transferring the fixture
+## Prepare and verify the job
 
-Rehearse the runner below with a known local echo executable such as
-`/usr/bin/cat` and its digest. Use the same isolation settings as the real
-run. Capture the command, start and end times, exit status and both streams
-in a private directory outside the sandbox. Require both bridge tests to
-pass. Repeat with a deliberately wrong digest and require the runner's
-`fixture SHA-256 mismatch` error before any tests start.
+Use an independently reviewed full PyRattle commit and a clean wheel built from
+that same commit. Check the runner source and host before launching it. Use an
+unprivileged disposable x86-64 Linux host. Keep credentials, agent sockets,
+cloud metadata, OIDC, publishing access, and PR-writable storage away from the
+job. The runner cannot authenticate the supplied commit, wheel, fixture, or
+Rattle proof. Those approvals remain independent operator responsibilities.
 
-Inside each sandbox, verify a non-root UID, no effective capabilities,
-no privilege escalation, only loopback networking, read-only inputs and
-an empty executable scratch mount. Confirm build stores and host sockets
-are absent. Verify process, time and resource limits from the supervisor.
-Fail explicitly on unexpected access. In Bash, a negated command like
-`! touch file` alone cannot stop a script under `set -e`. Use an explicit
-failure branch and check that denial occurred for the expected reason.
-Discard rehearsal state and repeat the controls in the fresh fixture job.
+Rehearse with a known local echo executable and its SHA-256. Use the same
+sandbox settings as the real run. Repeat with a deliberately wrong digest and
+require `fixture SHA-256 mismatch` before tests start. Verify non-root identity,
+empty scratch state, read-only inputs, absent host sockets and build stores, no
+network, and resource limits. Discard rehearsal state and repeat controls with
+the real fixture. Discard the host and caches after completion or interruption.
 
 ## Run from the checkout root
-
-Set `APPROVED_COMMIT` and `APPROVED_CAT_SHA256` to the lowercase hex
-values from the review and build records. Adjust the two absolute paths.
 
 ```sh
 /usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C.UTF-8 \
   /opt/test-venv/bin/python -I -B scripts/trusted_integration.py \
   --trusted-revision "${APPROVED_COMMIT:?}" \
   --cat /opt/fixtures/rattle-cat \
-  --cat-sha256 "${APPROVED_CAT_SHA256:?}"
+  --cat-sha256 "${APPROVED_CAT_SHA256:?}" \
+  --result-json /private/results/trusted-integration.json \
+  --cpu-seconds 30 --memory-mib 512 --file-mib 16 --timeout 30 \
+  --require-network-isolation
 ```
 
-The runner checks HEAD and its own source, reads the suite from the approved
-Git commit and hashes a private copy of the executable before running it.
-Each invocation gets a new working directory, home, temporary directory and
-XDG paths. Children receive an allowlisted environment and closed stdin.
-The runner removes the directory on exit. It never downloads or builds tools.
-
-Require exit status zero and record the commit, wheel and fixture digests,
-upstream revision, host platform and text and JSON test results. Missing
-inputs, mismatches, timeouts, errors, skips and zero tests fail the check.
-Treat output as sensitive. A passing substitute such as system cat exercises
-only the harness. The runner cannot authenticate the supplied pins, installed
-wheel or Rattle proofs.
-
-Environment filtering provides no filesystem or process sandbox. Enforce
-resource and lifetime limits outside the runner and discard the host after
-the run, including after interruptions that could leave descendants or files.
+Capture commit, wheel and fixture digests, host platform, exact command, UTC
+start/end times, exit status, JSON result, and separate stdout/stderr. Keep
+records private. A GitHub workflow, if added, should pin actions by commit,
+separate build and offline execution jobs, and pass only a reviewed digest
+manifest. A disposable self-hosted VM gives stronger isolation than a reused
+runner while costing more setup time. Never register a runner or change
+repository settings as part of this check.
