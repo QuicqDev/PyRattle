@@ -1,0 +1,60 @@
+#![dialect(Rust)]
+
+use std::io::{self, Read};
+
+pub type Bytes = Vec<u8>;
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum ReadError {
+    CleanEof,
+    Truncated,
+    InvalidFrame,
+    TooLarge,
+    Io(io::ErrorKind),
+    Allocation,
+}
+
+/// Read one EOF-delimited request, retaining its LF or CRLF terminator.
+/// UTF-8 and JSON validation belong to the parser.
+pub fn read_frame(limit: u32) -> Result<Bytes, ReadError> {
+    read_from(&mut io::stdin().lock(), limit)
+}
+
+fn read_from(input: &mut impl Read, limit: u32) -> Result<Bytes, ReadError> {
+    let limit = limit as usize;
+    let mut frame = Vec::new();
+    frame
+        .try_reserve_exact(limit)
+        .map_err(|_| ReadError::Allocation)?;
+    frame.resize(limit, 0);
+
+    // Probe separately so even a zero limit needs no extra frame capacity.
+    let mut probe = [0u8; 1];
+    let mut used = 0;
+    loop {
+        let buffer = if used == limit {
+            &mut probe[..]
+        } else {
+            &mut frame[used..]
+        };
+        match input.read(buffer) {
+            Ok(0) => break,
+            Ok(_) if used == limit => return Err(ReadError::TooLarge),
+            Ok(n) => used += n,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(ReadError::Io(e.kind())),
+        }
+    }
+    frame.truncate(used);
+
+    // Delay framing checks until EOF so too_large wins over malformed input.
+    if frame.is_empty() {
+        return Err(ReadError::CleanEof);
+    }
+    let body = frame.strip_suffix(b"\n").ok_or(ReadError::Truncated)?;
+    let body = body.strip_suffix(b"\r").unwrap_or(body);
+    if body.contains(&b'\r') || body.contains(&b'\n') {
+        return Err(ReadError::InvalidFrame);
+    }
+    Ok(frame)
+}
