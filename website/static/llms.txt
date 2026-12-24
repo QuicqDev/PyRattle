@@ -6,6 +6,7 @@
 
 - [Start here](https://quicqdev.github.io/PyRattle/markdown/start-here.md) for the first steps.
 - [Developers](https://quicqdev.github.io/PyRattle/markdown/developers.md) for application integration.
+- [Toolchain requirements](https://quicqdev.github.io/PyRattle/markdown/toolchain-requirements.md) for native Rattle, AnTT and Bazel setup.
 - [Agents](https://quicqdev.github.io/PyRattle/markdown/agents.md) for commands, expected results, stop conditions and permissions.
 - [First run](https://quicqdev.github.io/PyRattle/markdown/first-run.md) for a Python-only text and JSON example.
 
