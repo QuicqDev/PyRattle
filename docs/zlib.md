@@ -50,8 +50,9 @@ with Python zlib. It compares decoded bytes for empty input, all 256 byte
 values and 524,289 deterministic pseudorandom bytes. The last case exceeds
 the [CLI's initial 512 KiB input buffer](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/examples/zlib/cli/src/lib.rt)
 even after Python compression. The CLI grows the buffer by at least 256 MiB
-when less than 256 KiB remains. Each call has a ten-second timeout. For invalid
-input the [decoder](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/examples/zlib/decompress/src/main.rt)
+when less than 256 KiB remains. Each call has a ten-second timeout. Both programs
+must keep stderr empty. For an invalid header, a truncated stream and a
+corrupted Adler-32 checksum, the [decoder](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/examples/zlib/decompress/src/main.rt)
 must emit no stdout and exit with status 2. The runner checks both the
 `check=False` result and the default `subprocess.CalledProcessError`.
 

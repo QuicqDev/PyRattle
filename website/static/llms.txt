@@ -1,13 +1,12 @@
 # PyRattle
 
-> PyRattle runs trusted programs from Python. Install and import `pyrattl`. PyPI 0.1.0 is the published release. The 0.1.1 checkout is unreleased and updates package discovery metadata. Python bridge support covers CPython 3.10–3.15 on Ubuntu 24.04 x86-64. Native support is pending.
+> PyRattle runs trusted programs from Python. Install and import `pyrattl`. Install the published release with `python -m pip install pyrattl==0.1.2`. Python bridge support covers CPython 3.10–3.15 on Ubuntu 24.04 x86-64. Native support is pending.
 
 ## Choose a guide
 
 - [Beginner path](https://quicqdev.github.io/PyRattle/markdown/beginner.md) is the shortest introduction.
 - [Start here](https://quicqdev.github.io/PyRattle/markdown/start-here.md) for the first steps.
 - [Developers](https://quicqdev.github.io/PyRattle/markdown/developers.md) for application integration.
-- [Toolchain requirements](https://quicqdev.github.io/PyRattle/markdown/toolchain-requirements.md) for native Rattle, AnTT and Bazel setup.
 - [Toolchain requirements](https://quicqdev.github.io/PyRattle/markdown/toolchain-requirements.md) for native Rattle, AnTT and Bazel setup.
 - [Agents](https://quicqdev.github.io/PyRattle/markdown/agents.md) for commands, expected results, stop conditions and permissions.
 - [First run](https://quicqdev.github.io/PyRattle/markdown/first-run.md) for a Python-only text and JSON example.
