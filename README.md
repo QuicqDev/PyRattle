@@ -19,7 +19,10 @@ application use Rattle components without native bindings or a bundled
 compiler.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/QuicqDev/PyRattle/main/docs/assets/bridge.svg" width="600" alt="The Rattle compiler and Bazel build an executable. Python uses PyRattle to send stdin and read stdout and stderr.">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/QuicqDev/PyRattle/main/docs/assets/bridge-dark.png">
+    <img src="https://raw.githubusercontent.com/QuicqDev/PyRattle/main/docs/assets/bridge.png" width="600" alt="The Rattle compiler and Bazel build an executable. Python uses PyRattle to send stdin and read stdout and stderr.">
+  </picture>
 </p>
 
 PyRattle passes arguments directly to the executable and starts a fresh process
