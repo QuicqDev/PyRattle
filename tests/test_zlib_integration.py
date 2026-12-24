@@ -73,6 +73,16 @@ class ZlibIntegrationTests(unittest.TestCase):
             self.assertEqual(result.returncode, 1, result.stderr)
             self.assertIn("FAIL: test_invalid_stream", result.stderr)
 
+            for behavior, diagnostic in (
+                ("sys.exit(2 if len(data) == 2 else 0)", "bad checksum"),
+                ("print('warning', file=sys.stderr); sys.exit(2)", "warning"),
+            ):
+                with self.subTest(behavior=behavior):
+                    decompress.write_text(decoder.replace("sys.exit(2)", behavior))
+                    result = run_harness(*args)
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    self.assertIn(diagnostic, result.stderr)
+
             decompress.write_text(decoder)
             compress.write_text(
                 header + "sys.stdout.buffer.write(zlib.compress(data[:262144]))\n"
