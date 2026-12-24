@@ -19,7 +19,7 @@ module.exports = {
     {
       type: 'category',
       label: 'Python bridge',
-      items: ['json', 'adapter', 'program', 'async', 'typing', 'resources', 'diagnostics', 'compatibility'],
+      items: ['json', 'adapter', 'program', 'async', 'typing', 'resources', 'errors', 'diagnostics', 'compatibility'],
     },
     {
       type: 'category',
