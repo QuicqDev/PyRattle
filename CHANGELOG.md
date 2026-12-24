@@ -4,10 +4,15 @@
 
 - Proof reports now remain `indeterminate` when a build fails without a
   complete, matching Bazel failure event for the requested invocation and
-  target. A `failed` verdict now requires the confirmed Bazel failure shape.
+  target. An unproved build that succeeds but has build diagnostics or
+  mismatched events used to report `skipped`, and now reports `indeterminate`.
+  A `failed` verdict now requires the confirmed Bazel failure shape.
   Contradictory finish events, target completions, test summaries and invalid
-  test identities are rejected. Existing callers can continue to inspect the
-  report verdict and diagnostics.
+  test identities are rejected. Callers that check for `skipped` should also
+  handle `indeterminate` and inspect the diagnostics before accepting a result.
+  Callers that currently treat `skipped` as the only non-failure outcome should
+  also handle `indeterminate` and inspect the diagnostics before accepting a
+  result.
 - Added transport checks for text, JSON, stderr, binary data and corrupt zlib
   streams, plus broader cat integration coverage. JSON echo and word-count
   examples now document the response types and failure behavior users should
