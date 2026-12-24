@@ -36,6 +36,31 @@ installs software or checks network access.
   commands below also use GNU time at `/usr/bin/time`. Rattle and AnTT
   are bootstrap outputs.
 
+## Stage 1 storage failure (#139)
+
+On 2026-12-23 the unseeded experiment at the pinned revision exited 1
+after 10 h 22 min. The build, home, temporary files and logs shared a
+6 GiB tmpfs. The final sample recorded 6,420,033,536 of 6,442,450,944
+bytes used. After reporting 418 pieces, the [assembly pipeline][assemble]
+failed writing `bootstrap.work/executable` with `basenc: write error: No
+space left on device`. The broken pipes followed that write failure.
+The job recorded zero OOM kills and never reached Stage 2.
+
+Replaying only the pinned decoder (lines 118–120) against read-only
+copies of the saved pieces on disk produced 110,821,376 bytes with SHA-256
+`afa2ab2610a69e38f57c0628b600283de3cd6e138a14242dfe8e93715982b764`.
+The entire 52,228,096-byte partial file matched the prefix with `cmp -n`.
+This isolates the storage failure. The replay output was never executed
+and supplies no evidence of stage equality.
+
+Use an adequately provisioned disk-backed build volume. Run the screen
+inside the job after mounting it and preparing dependencies. Checking
+the checkout's parent can miss a smaller mount at `rattle/build`.
+Keep logs on a separate volume so a full build filesystem cannot truncate
+the failure record. Start a fresh unseeded run for validation.
+
+[assemble]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/bootstrap/assemble.sh#L116-L122
+
 ## Trusted build host (#1, #14)
 
 Use a disposable, unprivileged job with no credentials, agent sockets,
@@ -84,17 +109,19 @@ gcc --version
 )
 (
     cd "$module"
+    mkdir -p build
     bazel --version
     sha256sum bootstrap.sh bootstrap/steps.sh ../antt/rust-toolchain.toml .bazelversion
-    df -B1 . "$HOME"
+    df -B1 . build "$HOME" "${TMPDIR:-/tmp}" "$record"
     du -sb "$upstream"
+    python -I -B "$pyroot/scripts/rattle_preflight.py" "$PWD/build"
     date -u +%FT%TZ >"$record/bootstrap.start"
     status=0
     /usr/bin/time -v -o "$record/bootstrap.time" ./bootstrap.sh \
         >"$record/bootstrap.out" 2>"$record/bootstrap.err" || status=$?
     printf '%s\n' "$status" >"$record/bootstrap.status"
     date -u +%FT%TZ >"$record/bootstrap.end"
-    df -B1 . "$HOME"
+    df -B1 . build "$HOME" "${TMPDIR:-/tmp}" "$record"
     du -sb "$upstream"
     if (( status != 0 )); then exit "$status"; fi
     python -I -B "$pyroot/scripts/check_bootstrap.py" "$module" "$record"

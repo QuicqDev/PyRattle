@@ -27,6 +27,7 @@ TOOLS = (
     "sed",
     "grep",
     "xargs",
+    "basenc",
     "diff",
     "cmp",
     "find",
