@@ -40,10 +40,7 @@ python -m venv .venv
 .venv/bin/python -I scripts/check_install.py --checkout
 ```
 
-For development, replace the wheel install with `.venv/bin/python -m pip install .`.
-After publication, use `.venv/bin/python -m pip install pyrattl==0.1.3` in a
-fresh environment. Pip may fetch releases or build dependencies. The local
-wheel install and checks work offline.
+For development, replace the wheel install with `.venv/bin/python -m pip install .`. Pip may fetch releases or build dependencies. The local wheel install and checks work offline.
 Expect the installed version and module path, then successful text and
 JSON round trips through a Python child. The checkout check also tests
 binary I/O and file lookup. Neither check needs Rattle.

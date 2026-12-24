@@ -16,37 +16,26 @@ For automated work, see the [agent guide](agents.md).
 
 For the complete native setup and host checks, see the [toolchain requirements](toolchain-requirements.md).
 
-## 1. Install the two versions side by side
+## 1. Install PyRattle
 
 Use a POSIX shell at the root of a trusted PyRattle checkout. Keep that
 working directory throughout. Use fresh environment names and a Python
 interpreter with `venv` and pip. The distribution and import are both
 spelled `pyrattl`. Pip may download packages and build dependencies.
 
-**Published on PyPI · 0.1.3** includes the text, JSON and bridge APIs used below. Version 0.0.1 remains available as the migration baseline.
+Install the published 0.1.3 wheel in a fresh environment. It includes the
+text, JSON, binary, typed-adapter, asynchronous and project APIs used below.
+Version 0.0.1 remains available as the migration baseline.
 
 ```sh
-python -m venv .venv-release
-.venv-release/bin/python -m pip install pyrattl==0.0.1
-.venv-release/bin/python -I scripts/check_install.py
+python -m venv .venv
+.venv/bin/python -m pip install pyrattl==0.1.3
+.venv/bin/python -I scripts/check_install.py --checkout
 ```
 
-**Current checkout · 0.1.3** adds binary I/O, reusable configuration,
-capture limits, typed adapters, asynchronous calls and project tools.
-Install the local source with the dot in the second command.
-
-```sh
-python -m venv .venv-dev
-.venv-dev/bin/python -m pip install .
-.venv-dev/bin/python -I scripts/check_install.py --checkout
-```
-
-Check the first line from each script for the expected version and a
-module path under the corresponding environment. Both should print
-`Text and JSON round trips passed`. The checkout also prints
-`Program, binary round trip and local file lookup passed`. Each command
-names its interpreter explicitly, so you can leave both environments
-inactive. For a specific wheel, follow the [installation guide](installation.md).
+The check prints `pyrattl 0.1.3`, `Text and JSON round trips passed`, and
+`Program, binary round trip and local file lookup passed`. For a locally built
+wheel, follow the [installation guide](installation.md).
 
 ## 2. Send one request and inspect the reply
 
@@ -57,7 +46,7 @@ the pipes. Your client decides whether the reply means success.
 
 ```sh
 (
-for py in .venv-release/bin/python .venv-dev/bin/python; do
+for py in .venv/bin/python; do
     "$py" -I - <<'PY' || exit 1
 import sys
 from importlib.metadata import version
@@ -82,8 +71,6 @@ done
 Expected output
 
 ```text
-0.0.1 [1, 'ok', 7]
-unknown version: [1, 'error', 'invalid_request']
 0.1.3 [1, 'ok', 7]
 unknown version: [1, 'error', 'invalid_request']
 ```
@@ -97,14 +84,14 @@ because Python can disable assertions.
 
 ## 3. Give your application a typed function
 
-On the checkout, [Program](program.md) keeps the command and limits
+With the installed package, [Program](program.md) keeps the command and limits
 together. Each call still starts a fresh process. The
 [byte-count adapter](adapter.md) checks the request size, exact reply
 bytes, empty stderr and expected count. The protocol allows at most 32
 bytes of stdout. Give stderr a separate budget for diagnosing failures.
 
 ```sh
-.venv-dev/bin/python -I - <<'PY'
+.venv/bin/python -I - <<'PY'
 import sys
 from pathlib import Path
 from pyrattl import OutputLimitExceeded, Program
@@ -185,16 +172,15 @@ See [Handling errors in Python](errors.md) for runnable examples,
 
 ## 5. Verify an upgrade or native integration
 
-Replay the published examples on both installations and the adapter
-fixtures on the checkout. These tests use local stand-ins and Linux
+Replay the published examples and the adapter fixtures on the installed wheel. These tests use local stand-ins and Linux
 `/bin/cat`. Use an executable temporary directory.
 
 ```sh
 (
-for py in .venv-release/bin/python .venv-dev/bin/python; do
+for py in .venv/bin/python; do
     "$py" -I -m unittest discover -s tests -p test_migration.py -v || exit 1
 done
-.venv-dev/bin/python -I -m unittest discover -s tests -p test_adapter.py -v
+.venv/bin/python -I -m unittest discover -s tests -p test_adapter.py -v
 )
 ```
 
