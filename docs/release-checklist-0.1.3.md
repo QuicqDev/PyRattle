@@ -5,6 +5,7 @@
 ## Candidate identity
 
 - [ ] Confirm `project.name == "pyrattl"` and `project.version == "0.1.3"` in `pyproject.toml`, with the same version in the changelog, workflow input and both artifact filenames.
+- [ ] Confirm the README PyPI badge URL and alt text carry the same `project.version`.
 - [ ] Record the reviewed `main` SHA, UTC time, repository and clean checkout. Confirm this release preparation is one reviewed commit.
 - [ ] Confirm 0.1.3 is unused on PyPI and check the effective branch, environment and required-review rules.
 
