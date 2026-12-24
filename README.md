@@ -78,4 +78,5 @@ Rattle integration examples, JSON protocol details, and troubleshooting.
 - [Getting started](https://quicqdev.github.io/PyRattle/markdown/start-here.md)
 - [First run example](https://quicqdev.github.io/PyRattle/markdown/first-run.md)
 - [API reference](https://quicqdev.github.io/PyRattle/api/)
+- [Word-count Rattle example](https://github.com/QuicqDev/PyRattle/tree/main/examples/word_count)
 - [Troubleshooting](https://quicqdev.github.io/PyRattle/markdown/troubleshooting.md)
