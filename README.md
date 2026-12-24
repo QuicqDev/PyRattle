@@ -150,7 +150,7 @@ of a Rattle build does not cover the Python caller or the data exchange.
 
 - [Build the starter project](https://github.com/QuicqDev/PyRattle/blob/main/templates/starter/README.md) with a Python stand-in or try the optional Rattle target.
 - [Generate a searchable offline API reference](https://github.com/QuicqDev/PyRattle/blob/main/docs/api/README.md) for a specific source commit.
-- [Count words in Rattle](https://github.com/QuicqDev/PyRattle/tree/main/examples/word_count) walks through a Python caller and a Rattle target. Compiler validation is pending.
+- [Build and call a word-count Rattle program](https://github.com/QuicqDev/PyRattle/tree/main/examples/word_count) walks through the source, Bazel target, executable path, Python caller and focused validation.
 - [Build from an external Bazel project](https://github.com/QuicqDev/PyRattle/blob/main/docs/external-project.md) covers the handoff to Python.
 - [Run integration tests](https://github.com/QuicqDev/PyRattle/blob/main/docs/integration.md) with your own compiled `cat` fixture.
 - [Check Python types](https://github.com/QuicqDev/PyRattle/blob/main/docs/typing.md) using a wheel built from the current checkout.
