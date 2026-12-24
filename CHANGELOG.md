@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.2 (unreleased)
+
+- Added a short [beginner path](docs/beginner.md) and a separate
+  [maintainer documentation hub](docs/maintainer.md) for release, proof,
+  artifact and recovery procedures.
+- Added the [0.1.2 release checklist](docs/release-checklist-0.1.2.md), which
+  records the exact source, test, artifact, review and publication checks.
+
 ## 0.1.1 (unreleased)
 
 - Expanded package discovery keywords for the Python bridge, Bazel integration and compiler tooling.
