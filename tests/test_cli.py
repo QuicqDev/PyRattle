@@ -237,7 +237,12 @@ print("private-token", file=sys.stderr)
             patch("platform.machine", return_value="x86_64"),
             patch.object(sys, "platform", "linux"),
         ):
-            self.invoke(0, "doctor")
+            text = self.invoke(0, "doctor")
+            self.assertIn("rattle unverified. No version flag", text)
+            self.assertIn("source revision", text)
+            for name in ("antt", "bazel"):
+                self.assertIn(f"{name} unverified. Version not requested", text)
+                self.assertIn(f"--{name} FILE --probe-versions", text)
             self.invoke(0, "doctor", "--bazel", str(bazel))
             self.assertFalse(marker.exists())
             probe = (
@@ -248,17 +253,24 @@ print("private-token", file=sys.stderr)
                 "--antt",
                 str(antt),
             )
-            self.assertIn("antt detected 1.0.0", self.invoke(0, *probe))
+            text = self.invoke(0, *probe)
+            self.assertIn("antt detected 1.0.0. Compatibility unverified", text)
+            self.assertIn("bazel unverified. Version not requested", text)
             self.assertEqual(marker.read_text().splitlines(), [str(antt)])
             self.assertIn(
-                "bazel detected 9.3.1", self.invoke(0, *probe, "--bazel", str(bazel))
+                "bazel detected 9.3.1. Matches the pinned version",
+                self.invoke(0, *probe, "--bazel", str(bazel)),
             )
             self.executable("bazel", body + 'print("bazel 9.2.0")')
-            self.assertIn("unsupported", self.invoke(1, *probe, "--bazel", str(bazel)))
+            text = self.invoke(1, *probe, "--bazel", str(bazel))
+            self.assertIn("bazel incompatible (9.2.0)", text)
+            self.assertIn("--bazel FILE with native Bazel 9.3.1", text)
             self.executable("bazel", body + 'print("private-token")')
-            self.assertIn(
-                "version unknown", self.invoke(1, *probe, "--bazel", str(bazel))
-            )
+            self.executable("antt", body + "sys.exit(1)")
+            text = self.invoke(1, *probe, "--bazel", str(bazel))
+            self.assertIn("bazel unverified. No recognized version", text)
+            self.assertIn("antt unverified. No recognized version", text)
+            self.assertIn("antt X.Y.Z (build STAMP)", text)
 
     @unittest.skipUnless(os.name == "posix", "executable scripts")
     def test_bazelisk_is_not_run(self) -> None:
@@ -266,7 +278,9 @@ print("private-token", file=sys.stderr)
         wrapper = self.executable("bazelisk", f"open({str(marker)!r}, 'w').close()")
         link = self.root / "bazel"
         link.symlink_to(wrapper)
-        self.invoke(1, "doctor", "--probe-versions", "--bazel", str(link))
+        text = self.invoke(1, "doctor", "--probe-versions", "--bazel", str(link))
+        self.assertIn("native Bazel 9.3.1", text)
+        self.assertIn("Bazelisk is skipped", text)
         self.invoke(1, "build", "//:app", "--bazel", str(link))
         self.assertFalse(marker.exists())
 

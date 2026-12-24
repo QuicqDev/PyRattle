@@ -28,6 +28,11 @@ relative to the current directory unless absolute. Probing requires an
 explicit `--antt` or `--bazel`. Rattle has no version flag at the
 [pinned revision](toolchain.md).
 
+`missing` means the lookup failed. `unusable` means the file could not be
+inspected or executed. `unverified` means no version was requested or
+established. `detected` identifies a recognized version, without establishing
+AnTT compatibility. `incompatible` means Bazel differs from the pinned version.
+
 Doctor returns zero when x86-64 Linux matches, all three tools are
 executable files and any requested probes return recognized versions
 with Bazel matching its pin. Unrequested versions can remain unknown.
