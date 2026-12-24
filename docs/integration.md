@@ -36,3 +36,25 @@ Required mode exits nonzero if the fixture is unavailable, any test skips,
 no tests run, or a test fails or errors. A local run with `/bin/cat` only
 checks the harness. Real Rattle verification remains blocked until the compiled
 Rattle fixture is supplied.
+
+## Build and run the JSON fixture
+
+On x86-64 Linux, use the [pinned compiler and prepared libraries](compiler.md#prepare-the-inputs).
+Set `PYRATTLE_TEST_ROOT` to the absolute Rattle workspace containing
+`build/rattle` and `tests/programs/cat/src/main.rt`. Libraries default to
+`bazel-bin/library` under that workspace. For a separate prepared directory,
+set `PYRATTLE_TEST_LIBRARIES` to its absolute path.
+
+**This opt-in test skips all proofs and executes the result.** Use only
+trusted inputs in an isolated environment with an executable temporary directory.
+
+```sh
+PYRATTLE_TEST_ROOT=/absolute/path/to/rattle \
+  python -I -m unittest discover -s tests -p test_rattle_json_integration.py -v
+```
+
+The test skips with a reason on unsupported platforms or when the workspace
+is unset, the compiler is unavailable or a library file is missing. It checks
+the pinned source digest, compiles a fresh temporary executable and checks a
+JSON round trip through `pyrattl.run_json`. A source mismatch, build failure
+or unexpected response fails the test.
