@@ -33,3 +33,11 @@ Check both revisions in `website/build/api/index.html` and open the old
 - The `github-pages` artifact (ID `17658327249`) had ZIP SHA-256
   `957601d925f3a535a2385f382d14fe031afbc8da0a4715b74593a4024c3e6c8d`.
   The retained HTML matched the deployed revision page byte for byte.
+
+## Retained deployment from 2026-12-23 at 16:09 UTC
+
+- [Pages run 51377715192](https://github.com/QuicqDev/PyRattle/actions/runs/51377715192)
+  built `35ae066809cdb09e882465db9c3a6ae372f5f826`.
+- The `github-pages` artifact (ID `17682370963`) had ZIP SHA-256
+  `3682f401345122d6d3f7fd75a8bbcc95137b67a465749c55c2118448830b4d2c`.
+  The retained HTML matched the deployed revision page byte for byte.
