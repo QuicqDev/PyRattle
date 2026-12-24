@@ -60,6 +60,7 @@ Check the installed package with
 | `pyrattl.build`, `pyrattl.testing`, `pyrattl.incremental` | `build`, `test`, `check_incremental` | Corresponding project methods report [artifacts](build.md), [test status](testing.md) and [development trials](incremental.md) separately. |
 | `pyrattl.verify`, `pyrattl.proof` | `verify`, `proof_report` | [Project.check](verify.md) requests default checks. [Proof reports](proof.md) keep success without independent evidence indeterminate. Missing [assumptions](assumptions.md) remain unknown. |
 | `pyrattl.compiler` | `compile_binary` | [Standalone compilation](compiler.md) skips proofs and requires `allow_unproved=True`. |
+| `pyrattl.runtime_dependencies` | `inspect_runtime_dependencies` | [ELF runtime metadata](runtime-dependencies.md) is read without `ldd` or executing the image. |
 | `pyrattl.contracts`, `pyrattl.compiler_diagnostics`, `pyrattl.diagnostics` | `inspect_contracts`, `parse_diagnostics`, `explain_signal` | [Source clauses](contracts.md), [compiler messages](compiler_diagnostics.md) and [signal hints](diagnostics.md) aid inspection. None certifies a binary. |
 
 ## Installed API inventory (2026-12-24)
