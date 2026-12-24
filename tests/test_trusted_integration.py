@@ -100,11 +100,15 @@ exec /bin/cat
             result = self.invoke(*self.args)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("Ran 2 tests", result.stderr)
-        first, second, third, fourth = self.log.read_text().splitlines()
-        self.assertEqual(first, second)
-        self.assertEqual(third, fourth)
-        self.assertNotEqual(first, third)
-        for path in (first, third):
+        lines = self.log.read_text().splitlines()
+        self.assertGreaterEqual(len(lines), 4)
+        self.assertEqual(len(lines) % 2, 0)
+        run_paths = [lines[index] for index in range(0, len(lines), 2)]
+        for index in range(0, len(lines), 2):
+            self.assertEqual(lines[index], lines[index + 1])
+        self.assertEqual(len(run_paths), 2)
+        self.assertNotEqual(run_paths[0], run_paths[1])
+        for path in run_paths:
             self.assertEqual(Path(path).parent, Path("/tmp"))
             self.assertFalse(Path(path).exists())
 
@@ -124,6 +128,34 @@ exec /bin/cat
         self.cat.chmod(0o600)
         self.assertNotEqual(self.invoke(*self.args).returncode, 0)
         self.assertFalse(self.log.exists())
+
+    def test_result_is_machine_readable_and_cache_is_pinned(self):
+        cache = self.root / "cache"
+        result_path = self.root / "result.json"
+        args = self.args + [
+            "--cache-dir",
+            str(cache),
+            "--result-json",
+            str(result_path),
+        ]
+        result = self.invoke(*args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = __import__("json").loads(result_path.read_text())
+        self.assertEqual(report["stages"], {"build": "passed", "execution": "passed"})
+        self.assertEqual(report["failed"], [])
+        self.assertEqual(report["skipped"], [])
+        self.assertTrue(report["cache_key"].isalnum())
+        manifests = list(cache.glob("*.json"))
+        self.assertEqual(len(manifests), 1)
+        self.assertIn(self.args[1], manifests[0].read_text())
+
+    def test_writable_shared_cache_is_refused_before_execution(self):
+        cache = self.root / "shared-cache"
+        cache.mkdir(mode=0o777)
+        os.chmod(cache, 0o777)
+        result = self.invoke(*(self.args + ["--cache-dir", str(cache)]))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("cache directory must be private", result.stderr)
 
     def test_failed_required_suite_fails_runner(self):
         self.cat.write_text("#!/bin/sh\nexit 1\n")
