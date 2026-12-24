@@ -5,10 +5,11 @@ splits it on whitespace and prints the number of nonempty fields. Punctuation
 stays attached to words. Python forwards stdout byte for byte and fails
 on a nonzero exit or any stderr.
 
-**Validation pending [#1](https://github.com/QuicqDev/PyRattle/issues/1).**
-The Python transport has been tested with a stand-in. The Bazel build and
-the expected results below still need confirmation with the real compiler.
-This example uses Rattle's Rust dialect and has no functional correctness proof.
+The example has three parts. `src/main.rt` is the Rattle source,
+`BUILD.bazel` declares the Bazel target, and `count.py` calls the compiled
+executable with PyRattle. The source uses Rattle's Rust dialect. The repository
+test validates the Python caller with a temporary stand-in, while the build
+and run commands below exercise the complete example with a real toolchain.
 
 ## Build in the upstream Bazel workspace
 
@@ -38,7 +39,7 @@ absolute path of its `rattle/` directory and skip the clone and bootstrap.
 Install PyRattle as above. Use a fresh destination for the example.
 
 ```bash
-mkdir "$module/examples/word_count"
+mkdir -p "$module/examples/word_count"
 cp -R examples/word_count/{BUILD.bazel,src} "$module/examples/word_count/"
 (cd "$module" && bazel build --announce_rc --run_validations //examples/word_count:word_count)
 bin=$(cd "$module" && bazel info bazel-bin)
@@ -65,6 +66,15 @@ Expected stdout, one line per call
 ```text
 3
 0
+```
+
+`binary` is the executable path passed to `count.py`. To validate the Python
+caller without a Rattle checkout, install PyRattle from the repository root
+and run the focused fixture test:
+
+```bash
+python -m pip install .
+python -I -m unittest discover -s tests -p 'test_fixture_integration.py' -k word_count_caller -v
 ```
 
 ## Licensing
