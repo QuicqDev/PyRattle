@@ -1,130 +1,89 @@
 # Start here with PyRattle
 
-PyRattle lets a Python program send information to another program and
-read the answer. For example, a team might have a tool written in Rattle
-that counts words. A Python report could send it a paragraph and put the
-count into a table without anyone copying numbers between windows.
+PyRattle is a small Python bridge for running a compiled [Rattle](https://github.com/anthropics/rattle)
+program as a child process. It sends UTF-8 text, bytes or one JSON value over
+standard input and returns the child’s output to Python. It does not include a
+compiler or build a Rattle program for you.
 
-If you already have an app that does this for you, you can keep using it.
-You only need this exercise if you want to see how the two programs talk
-or check that the Python part works on your computer.
+This page is the shortest path from an empty Python environment to your first
+call. Use a trusted executable, since the child runs with the same permissions
+as your Python process.
 
-## What you need
+## 1. Install the bridge
 
-- A computer running Ubuntu 24.04 on a 64-bit Intel or AMD processor
-  (x86-64). You can check under **Settings → System → About**.
-- Standard Python (CPython) 3.10 through 3.15 with the ability to create
-  a temporary Python environment. The exercise checks this for you.
-- Internet access and permission to download a Python package from PyPI,
-  the public Python package directory.
-
-This is the supported setup for the Python bridge. If you're unsure
-about your computer or you're using a managed device, ask the person who
-looks after it before installing anything. You won't need an administrator
-password, a Rattle compiler or any of your own documents.
-
-## Send a message and get it back
-
-You'll send a greeting to `cat`, a program included with Ubuntu that
-copies back what it receives. The character 雪 means snow. Seeing it
-come back intact checks that the programs can exchange more than plain
-English letters.
-
-1. Press **Ctrl+Alt+T** to open Terminal. This window lets you type
-   instructions. The line that ends in `$` is the prompt, where Ubuntu
-   waits for your next instruction.
-2. Copy the line below. Click inside Terminal, paste with **Ctrl+Shift+V**
-   and press **Enter**.
+PyRattle supports CPython 3.10 through 3.15. Create a virtual environment and
+install the package from PyPI with the interpreter that will run your code.
 
 ```sh
-python3 --version
+python3 -m venv .venv
+.venv/bin/python -m pip install pyrattl
 ```
 
-Look for a version such as `Python 3.12.3`. If the first two numbers are
-outside 3.10 through 3.15, or you see an error, stop and get help below.
+The distribution and import names are both `pyrattl`. Check the installation
+before continuing if pip reported an error.
 
-The next block creates a temporary folder, downloads **pyrattl 0.0.1**
-and checks the file against a fingerprint published by
-[PyPI](https://pypi.org/project/pyrattl/0.0.1/#files). It installs the
-package only in that folder. The greeting stays on your computer.
+## 2. Call a compiled program
 
-Copy the **whole block**, including the last line containing just `PY`.
-Paste it into the same window and press **Enter**. If Terminal asks you
-to confirm a multiline paste, check that it matches the block first.
+Put the absolute path to your compiled Rattle executable in `binary`. The
+example assumes that the program copies standard input to standard output.
+Arguments are passed as separate Python values, without shell expansion or
+`PATH` lookup.
+
+```python
+from pyrattl import run, run_json
+
+binary = "/absolute/path/to/your/rattle-program"
+
+text_result = run(binary, input="Hello, Rattle!\n", timeout=5)
+print(text_result.stdout, end="")
+
+json_result = run_json(binary, {"items": [3, 1, 2]}, timeout=5)
+print(json_result)
+```
+
+`run` returns a `CompletedProcess` with `stdout`, `stderr` and `returncode`.
+`run_json` sends one UTF-8 JSON line and decodes the one JSON value written to
+standard output. A nonzero exit raises `subprocess.CalledProcessError` by
+default. Keep diagnostics on stderr so stdout remains valid JSON.
+
+If you do not have a Rattle executable yet, you can verify the Python bridge
+with the interpreter itself as a stand-in. This is a text round trip only and
+does not test Rattle compilation.
 
 ```sh
-python3 -I - <<'PY'
+.venv/bin/python -I - <<'PY'
 import subprocess
-import tempfile
-import venv
-from pathlib import Path
-
-with tempfile.TemporaryDirectory(prefix="pyrattle-lesson-") as folder:
-    print("Preparing a temporary copy of Python...", flush=True)
-    venv.create(folder, with_pip=True)
-    python = Path(folder) / "bin" / "python"
-    wheel = "c92b8cb7f7097c861a23ae0f19eb9ba5c9b2a39ae7a6b4cdfc8708111598b104"
-    subprocess.run(
-        [python, "-I", "-m", "pip", "install", "--quiet", "--no-cache-dir",
-         "--disable-pip-version-check", "--only-binary=:all:", "--no-deps",
-         "--require-hashes", "-r", "/dev/stdin"],
-        input=f"pyrattl==0.0.1 --hash=sha256:{wheel}\n",
-        text=True, check=True,
-    )
-    subprocess.run([python, "-I", "-X", "utf8", "-c", """
+subprocess.run([".venv/bin/python", "-I", "-X", "utf8", "-c", """
 from pyrattl import run
-message = "Hello, 雪!"
+message = "Hello, Rattle!\n"
 reply = run("/bin/cat", input=message, timeout=5)
 if reply.stdout != message:
-    raise RuntimeError("The reply changed.")
-print("Received:", reply.stdout)
+    raise RuntimeError("the child changed the reply")
+print("Text round trip passed")
 """], check=True)
-print("Temporary folder removed.")
 PY
 ```
 
-### What success looks like
+Expected output
 
 ```text
-Preparing a temporary copy of Python...
-Received: Hello, 雪!
-Temporary folder removed.
+
+Text round trip passed
 ```
 
-The middle line appears only after Python checks the reply against the
-original message. The last line confirms cleanup. You can close Terminal.
-There is no package to uninstall. If you try again, the exercise downloads
-a fresh copy.
+## 3. Continue with the hosted guides
 
-## If you get stuck
+The [PyRattle documentation site](https://quicqdev.github.io/PyRattle/) has
+the full guides and searchable API reference.
 
-- **You see `>` and nothing happens.** Terminal is waiting for the rest
-  of the block. Press **Ctrl+C** to cancel, then copy through the final
-  `PY` and try again.
-- **You see `command not found`, `venv` or `ensurepip` in an error.**
-  Ask for help setting up Python 3 and the matching `python3-venv`
-  package on Ubuntu.
-- **The download fails.** Check your connection. If you see a certificate
-  error, a hash mismatch or a password request, stop. Keep the safety
-  checks in place and contact your computer administrator.
-- **The snow character looks like a box.** If the last line confirms
-  cleanup, the message matched. Your terminal font may lack that character.
+- [Installation and executable discovery](installation.md) covers wheel
+  checks, existing binaries and optional compiler setup.
+- [Text, bytes and JSON execution](execution.md) documents inputs, outputs,
+  timeouts and errors.
+- [Build a Rattle program](build.md) explains the trusted Bazel workflow.
+- [The developer guide](developers.md) works through a protocol and typed
+  adapter.
+- [Troubleshooting](troubleshooting.md) lists common launch and decoding
+  failures.
 
-The exercise normally removes its folder even after an error. If you
-closed the window mid-run or the error persists, ask your support team
-for help. Share your Ubuntu and Python versions, the step you reached and
-the first error line. Remove names, private paths and passwords before
-sharing. Avoid deleting unfamiliar folders.
-
-## What this tells you
-
-This exercise uses the **published PyPI 0.0.1** package. It checks the
-Python connection to a local program. **Native Rattle support is still
-pending verification.** A successful greeting cannot confirm
-whether a particular Rattle program builds or is safe to run. Only run
-programs from people you trust because they can access your files.
-
-For a second exercise with the published package, try
-[exchanging text and structured data](first-run.md). The **published 0.1.0** release adds tools for working with projects. If you're
-setting up a project, see the [developer guide](developers.md) or the
-[guide for coding agents](agents.md).
+For a runnable Python-only text and JSON example, see [First run](first-run.md).
