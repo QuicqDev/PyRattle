@@ -189,6 +189,9 @@ sys.exit(int(Path('exit').read_text()))
             valid.replace(
                 '"overallStatus":', '"overallStatus": "FAILED", "overallStatus":'
             ),
+            valid.replace('"exitCode":', '"failureDetail": {}, "exitCode":'),
+            valid.replace('"success": true', '"success": true, "failureDetail": {}'),
+            valid.replace('"overallStatus":', '"failed": [{}], "overallStatus":'),
             valid + "{",
             valid + valid,
             valid.encode() + b"\xff",
@@ -236,6 +239,25 @@ sys.exit(int(Path('exit').read_text()))
         )
         self.assertEqual(self.run_fake(report).status, "passed")
 
+    def test_invalid_attempt_cannot_support_cached_pass(self) -> None:
+        for key, value in (("run", False), ("attempt", 0), ("shard", -1), ("run", "1")):
+            with self.subTest(key=key, value=value):
+                events = [json.loads(line) for line in _report(cached=1).splitlines()]
+                target = events[2]["id"]["testSummary"]
+                attempt: dict[str, object] = dict(target, run=1, shard=1, attempt=1)
+                attempt[key] = value
+                identity = {"testResult": attempt}
+                events[1]["children"].append(identity)
+                events.insert(
+                    2,
+                    {
+                        "id": identity,
+                        "testResult": {"status": "PASSED", "cachedLocally": True},
+                    },
+                )
+                report = "\n".join(map(json.dumps, events))
+                self.assertEqual(self.run_fake(report).status, "indeterminate")
+
     def test_attempt_cache_metadata(self) -> None:
         local = {"cachedLocally": True}
         remote = {"executionInfo": {"cachedRemotely": True}}
@@ -255,7 +277,9 @@ sys.exit(int(Path('exit').read_text()))
                     json.loads(line) for line in _report(cached=cached).splitlines()
                 ]
                 target = events[2]["id"]["testSummary"]
-                identity = {"testResult": {**target, "run": 1, "attempt": 1}}
+                identity = {
+                    "testResult": {**target, "run": 1, "shard": 1, "attempt": 1}
+                }
                 events[1]["children"].append(identity)
                 events.insert(
                     2, {"id": identity, "testResult": {"status": "PASSED", **flags}}
@@ -277,7 +301,9 @@ sys.exit(int(Path('exit').read_text()))
             with self.subTest(status=status, runs=runs):
                 events = [json.loads(line) for line in _report(runs=runs).splitlines()]
                 target = events[2]["id"]["testSummary"]
-                identity = {"testResult": {**target, "run": 1, "attempt": 1}}
+                identity = {
+                    "testResult": {**target, "run": 1, "shard": 1, "attempt": 1}
+                }
                 events[1]["children"].append(identity)
                 events.insert(2, {"id": identity, "testResult": {"status": status}})
                 report = "\n".join(map(json.dumps, events))

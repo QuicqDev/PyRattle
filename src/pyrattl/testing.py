@@ -79,6 +79,7 @@ def _summary(result: TestResult) -> tuple[str, _Object, int | None] | None:
                 identity
                 or field != "finished"
                 or data.get("overallSuccess", code == 0) is not (code == 0)
+                or (code == 0 and "failureDetail" in data)
                 or code != result.command.returncode
                 or code not in names
                 or exit_code.get("name") != names[code]
@@ -112,12 +113,17 @@ def _summary(result: TestResult) -> tuple[str, _Object, int | None] | None:
                 success = data.get("success", False)
                 if not isinstance(success, bool):
                     raise TypeError("Invalid completion status")
+                if success and "failureDetail" in data:
+                    raise ValueError("Conflicting target completion")
                 completed = success
             elif configuration is None or field != kind or target_status is not None:
                 raise ValueError("Unexpected Bazel summary")
             elif kind == "testResult":
                 if summary is not None:
                     raise ValueError("Test attempt after summary")
+                for key in ("run", "shard", "attempt"):
+                    if not _count(identity.get(key)):
+                        raise ValueError("Invalid test attempt identity")
                 attempts.append(data.get("status"))
                 cache_hits += _cached_attempt(data)
             elif kind == "testSummary":
@@ -175,6 +181,8 @@ def _result(result: TestResult) -> TestResult:
             raise TypeError("Missing Bazel status")
         runs = _count(summary.get("totalRunCount", 0))
         cached = _count(summary.get("totalNumCached", 0))
+        if overall == "PASSED" and summary.get("failed", []) != []:
+            raise ValueError("Passing summary includes failed runs")
         if cached > runs or (cache_hits is not None and cache_hits != cached):
             raise ValueError("Invalid cached count")
     except (TypeError, ValueError, RecursionError):
