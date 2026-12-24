@@ -25,7 +25,7 @@ module.exports = {
       type: 'category',
       label: 'Rattle development',
       items: ['project', 'cli', 'toolchain', 'toolchain-requirements', 'build', 'compiler', 'compiler_diagnostics',
-        'external-project', 'testing', 'incremental'],
+        'external-project', 'testing', 'incremental', 'runtime-dependencies'],
     },
     {
       type: 'category',
