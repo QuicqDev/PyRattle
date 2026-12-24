@@ -32,6 +32,10 @@ evidence format that establishes `verified`. A `failed` verdict requires a
 [confirmed target build failure](proof.md#interpret-the-verdict).
 Interrupted builds and incomplete failure reports stay `indeterminate`.
 Inspect `report.command` for raw diagnostics.
-`skipped` indicates omitted checks. Only accept `verified` when proof is
-required. The upstream revision linked here documents the expected rules.
+`skipped` records an explicit unproved request or observed unproved mode. It is
+never a successful verification. Reject it whenever proof is required, along
+with `indeterminate` and `failed`. Only accept an explicit
+`report.verdict == "verified"`. The current adapter does not produce that
+verdict from a successful local build. The upstream revision linked here
+documents the expected rules.
 This call does not establish the workspace revision or tool versions.
