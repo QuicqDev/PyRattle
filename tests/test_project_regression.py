@@ -78,7 +78,7 @@ if command == "test":
         attempt = "FAILED" if status else "PASSED"
         if case == "skipped":
             attempt = "NO_STATUS"
-        emit("testResult", dict(target, run=1, attempt=1), "testResult",
+        emit("testResult", dict(target, run=1, shard=1, attempt=1), "testResult",
              {"status": attempt, "cachedLocally": case == "cached"})
         emit("testSummary", target, "testSummary",
              {"overallStatus": "FAILED" if status else "PASSED", "totalRunCount": 1,
@@ -167,6 +167,40 @@ class ProjectRegressions(unittest.TestCase):
                 self.assertEqual(report.verdict, "indeterminate")
                 self.assertIsNone(report.assumptions)
 
+    def test_failed_target_requires_current_complete_events(self) -> None:
+        self.scenario("failure", status=1)
+        result = self.project.build(TARGET)
+        events = result.events
+        for stream in (
+            events.replace(result.invocation.encode(), b"previous"),
+            events.replace(TARGET.encode(), b"//:other"),
+            events.replace(b'"success": false', b'"success": true'),
+            events.replace(b'"code": 1', b'"code": true'),
+            events.replace(b'"BUILD_FAILURE"', b'"INTERRUPTED"'),
+            events.replace(b'"lastMessage": true', b'"lastMessage": false'),
+            events[:-10],
+            events + events,
+        ):
+            with self.subTest(stream=stream):
+                report = proof_report(
+                    command=result.command,
+                    target=TARGET,
+                    invocation=result.invocation,
+                    events=stream,
+                )
+                self.assertEqual(report.verdict, "indeterminate")
+                self.assertEqual(report.events, stream)
+                self.assertIsNone(report.evidence)
+
+    def test_skipped_request_cannot_mask_a_stale_build(self) -> None:
+        self.scenario("wrong-invocation")
+        report = self.project.check(
+            TARGET, requested_mode="unproved", allow_unproved=True
+        )
+        self.assertEqual(report.verdict, "indeterminate")
+        self.assertEqual(report.requested_mode, "unproved")
+        self.assertTrue(report.diagnostics)
+
     def test_build_failures_preserve_diagnostics(self) -> None:
         for status, diagnostic in (
             (1, b"error: type mismatch\n  --> src/main.rt:2:4\n"),
@@ -184,7 +218,9 @@ class ProjectRegressions(unittest.TestCase):
                 self.assertIsNone(result.program)
                 self.assertIsNone(result.executable)
                 report = verify(self.project, TARGET)
-                self.assertEqual(report.verdict, "failed")
+                self.assertEqual(
+                    report.verdict, "indeterminate" if status == 8 else "failed"
+                )
                 for command in (result.command, report.command):
                     self.assertEqual(command.returncode, status)
                     self.assertEqual(command.stderr, diagnostic)

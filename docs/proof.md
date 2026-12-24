@@ -100,8 +100,15 @@ proved and unproved binaries can be published successfully. PyRattle
 has no independently supported proof verdict to consume, so `verified` is
 reserved. Even an exit code of zero with `actual_mode="proved"` yields
 `indeterminate`. Preserve `report.command.stdout` and `report.command.stderr`
-for the original bytes. A `failed` verdict means the command failed and
-does not identify a failed theorem.
+for the original bytes. A `failed` verdict requires [Bazel exit 1][codes] and a
+complete event stream for the same build invocation with one failed
+completion for the configured target and a matching `BUILD_FAILURE`.
+A compiler error and a rejected proof can both produce this result.
+Inspect the diagnostics to distinguish them. Interruptions (exit 8),
+other exit codes and missing, stale or contradictory failure events
+leave the verdict `indeterminate`, including for offline reports.
+
+[codes]: https://github.com/bazelbuild/bazel/blob/9.3.1/src/main/java/com/google/devtools/build/lib/util/ExitCode.java#L43-L52
 
 On `Project.check` and `verify`, an explicit unproved request or a known
 `provenance.actual_mode="unproved"` requires `allow_unproved=True` before
@@ -119,6 +126,8 @@ A successful explicitly skipped build is `skipped` unless a known proved
 mode contradicts the request. An observed unproved mode also yields
 `skipped`, with a diagnostic if unauthorized. Reject that result even if
 the command succeeded. A command failure takes precedence over skipping.
+Build diagnostics or inconsistent events also prevent a skipped verdict.
+The report preserves the requested mode in all cases.
 
 ## Record provenance and inspect assumptions
 
