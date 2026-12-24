@@ -179,7 +179,8 @@ Keep secrets out of arguments, logs and captured exceptions.
 - **`UnicodeDecodeError` or `json.JSONDecodeError`** — Check both streams for UTF-8 and stdout for exactly one document. Use byte capture to inspect framing.
 - **`subprocess.TimeoutExpired` or `OutputLimitExceeded`** — Check input size, EOF handling and output volume before raising limits. Retry only if repeating the operation is safe.
 
-See [troubleshooting](troubleshooting.md) for launch failures and
+See [Handling errors in Python](errors.md) for runnable examples,
+[troubleshooting](troubleshooting.md) for launch failures and
 [signal diagnostics](diagnostics.md) for abnormal exits.
 
 ## 5. Verify an upgrade or native integration
