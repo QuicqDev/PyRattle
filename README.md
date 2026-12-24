@@ -50,4 +50,5 @@ for installation details, API reference, examples, and troubleshooting.
 - [Getting started](https://quicqdev.github.io/PyRattle/markdown/start-here.md)
 - [API reference](https://quicqdev.github.io/PyRattle/api/)
 - [First run example](https://quicqdev.github.io/PyRattle/markdown/first-run.md)
+- [JSON echo example](https://github.com/QuicqDev/PyRattle/tree/main/examples/json_echo)
 - [Troubleshooting](https://quicqdev.github.io/PyRattle/markdown/troubleshooting.md)
