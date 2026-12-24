@@ -45,7 +45,19 @@ and SHA-256 digests when present. It never searches `bazel-bin`.
 A cache hit can be valid. Trust the Bazel installation and output tree,
 especially when file metadata is absent. The returned program uses a path
 whose contents a later build can change. Keep the tree stable through
-execution. A successful build alone establishes no proof status.
+execution. A successful build alone establishes no proof status. `BuildResult`
+proves only that the adapter observed a successful Bazel invocation and matched
+its published outputs. It does not establish that Rattle checked the program,
+that a proof was accepted, or that the executable is safe to run. Treat a cache
+hit the same way.
+
+For a verification claim, use `Project.check` or `verify` and retain the
+returned `ProofReport`. Accept only an explicit `report.verdict == "verified"`
+from an independently trusted proof attestation. A successful command, a
+non-empty executable, a complete BEP stream, or `fresh` assumptions evidence
+never substitutes for that verdict. The current adapter reserves `verified`
+and does not produce it from a build alone, so the safe result for an
+unattested successful build is `indeterminate`.
 
 This workflow has fake-tool coverage only. Live validation against the
 pinned toolchain remains pending.

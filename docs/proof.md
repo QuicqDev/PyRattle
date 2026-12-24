@@ -93,6 +93,32 @@ and invocation. A fresh log line may be absent. Account for trusted
 that chain in the default outputs. An output index alone can bind the
 assumptions file but cannot establish proof success.
 
+## Verification acceptance criteria
+
+A build is eligible for a verification decision only when the report is tied to
+one invocation and target. Check all of the following before consuming a
+report.
+
+- `report.verdict` is the explicit value `verified`.
+- The command succeeded and the BEP stream is complete for the same invocation,
+  target and configured output group.
+- The executable and every published sidecar are the expected absolute files,
+  with independently recorded content digests.
+- Any proof attestation comes from a trusted source and covers the exact source
+  inputs, toolchain, configuration, options and requested scope.
+- On cache hits, the attestation identifies the producer of the reused result
+  and binds it to this configured target and invocation.
+
+`freshness == "fresh"` describes the assumptions file only. It does not make
+`report.verdict` verified. Likewise, a successful `BuildResult`, a zero exit
+code, a complete event stream or an assumptions sidecar cannot be used as a
+proof verdict. Reject `failed`, `skipped` and `indeterminate` reports, and
+retain `report.command`, `report.events` and `report.diagnostics` for review.
+
+At the pinned adapter revision, no local build path independently establishes
+the required proof attestation. The normal result for a successful build is
+therefore `indeterminate` until a trusted verifier supplies that evidence.
+
 ## Interpret the verdict
 
 At [the pinned Rattle revision][rules], both
