@@ -1,6 +1,6 @@
 # PyRattle
 
-> PyRattle runs trusted programs from Python. Install and import `pyrattl`. Install the published release with `python -m pip install pyrattl==0.1.2`. Python bridge support covers CPython 3.10–3.15 on Ubuntu 24.04 x86-64. Native support is pending.
+> PyRattle runs trusted programs from Python. Install and import `pyrattl`. Install the published release with `python -m pip install pyrattl==0.1.3`. Python bridge support covers CPython 3.10–3.15 on Ubuntu 24.04 x86-64. Native support is pending.
 
 ## Choose a guide
 
@@ -21,7 +21,7 @@
 ## Maintainer controls
 
 - [Maintainer documentation](https://quicqdev.github.io/PyRattle/markdown/maintainer.md) indexes release and evidence procedures.
-- [0.1.2 release checklist](https://quicqdev.github.io/PyRattle/markdown/release-checklist-0.1.2.md) records the checks required before publication.
+- [0.1.3 release checklist](https://quicqdev.github.io/PyRattle/markdown/release-checklist-0.1.3.md) records the checks required before publication.
 
 ## Run and interpret checks
 

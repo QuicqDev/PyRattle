@@ -18,7 +18,7 @@ imports. Stop if either command fails.
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install pyrattl==0.0.1
+.venv/bin/python -m pip install pyrattl==0.1.3
 ```
 
 ## Run the example
@@ -90,13 +90,13 @@ If you see anything unfamiliar, leave the folder in place.
 
 ## Move to a Rattle program
 
-The **PyPI 0.0.1** release provides `run` and `run_json`. If you have a
+The **PyPI 0.1.3** release provides `run` and `run_json`. If you have a
 trusted compiled program that echoes input, replace `sys.executable` in
 both calls with its absolute path and remove `*echo`. The program runs
 with your permissions.
 
 For `Program`, `Project` and the CLI, install the
-[published 0.1.0 release](installation.md) in a separate virtual environment.
+[published 0.1.3 release](installation.md) in a separate virtual environment.
 Run `pyrattl --version` there to confirm the version.
 
 - [Build a native executable](build.md) from a trusted Bazel target.

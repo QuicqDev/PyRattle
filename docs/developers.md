@@ -23,7 +23,7 @@ working directory throughout. Use fresh environment names and a Python
 interpreter with `venv` and pip. The distribution and import are both
 spelled `pyrattl`. Pip may download packages and build dependencies.
 
-**Published on PyPI · 0.1.0** includes the text, JSON and bridge APIs used below. Version 0.0.1 remains available as the migration baseline.
+**Published on PyPI · 0.1.3** includes the text, JSON and bridge APIs used below. Version 0.0.1 remains available as the migration baseline.
 
 ```sh
 python -m venv .venv-release
@@ -31,7 +31,7 @@ python -m venv .venv-release
 .venv-release/bin/python -I scripts/check_install.py
 ```
 
-**Current checkout · 0.1.1** adds binary I/O, reusable configuration,
+**Current checkout · 0.1.3** adds binary I/O, reusable configuration,
 capture limits, typed adapters, asynchronous calls and project tools.
 Install the local source with the dot in the second command.
 
@@ -84,7 +84,7 @@ Expected output
 ```text
 0.0.1 [1, 'ok', 7]
 unknown version: [1, 'error', 'invalid_request']
-0.1.1 [1, 'ok', 7]
+0.1.3 [1, 'ok', 7]
 unknown version: [1, 'error', 'invalid_request']
 ```
 

@@ -33,7 +33,7 @@ for each call. The executable and toolchain remain under your control.
 Install PyRattle in a Python 3.10 or newer environment.
 
 ```sh
-python -m pip install pyrattl
+python -m pip install pyrattl==0.1.3
 ```
 
 Build or obtain a trusted Rattle executable, then call it by path.
