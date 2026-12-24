@@ -1,0 +1,39 @@
+name: Remove closed PyRattle bot branches
+
+on:
+  # Use the trusted default-branch workflow even when the closed PR conflicts.
+  pull_request_target:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  cleanup:
+    if: github.repository == 'QuicqDev/PyRattle'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Remove an unmerged same-repository bot branch
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          REPOSITORY: ${{ github.repository }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          MERGED: ${{ github.event.pull_request.merged }}
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const repository = process.env.REPOSITORY
+            const headRepository = process.env.HEAD_REPOSITORY
+            const headRef = process.env.HEAD_REF
+            const merged = process.env.MERGED === 'true'
+            if (repository !== 'QuicqDev/PyRattle' || headRepository !== repository || merged) return
+            if (!/^bot\/[0-9a-f]{40}$/.test(headRef)) return
+            try {
+              await github.rest.git.deleteRef({...context.repo, ref: `heads/${headRef}`})
+            } catch (error) {
+              if (error.status === 404) core.warning(`Branch ${headRef} is already absent`)
+              else core.warning(`Could not delete ${headRef}: ${error.message}`)
+            }
