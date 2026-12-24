@@ -4,6 +4,10 @@ These guides describe repository controls, evidence and release operations.
 They are intended for maintainers and release reviewers. A beginner starting
 with PyRattle should use the [beginner path](beginner.md) instead.
 
+## Release 0.1.3
+
+Use the [0.1.3 release checklist](release-checklist-0.1.3.md) for the reviewed source revision, checks, artifact hashes and approvals.
+
 ## Release 0.1.2
 
 Use the [0.1.2 release checklist](release-checklist-0.1.2.md) to record the

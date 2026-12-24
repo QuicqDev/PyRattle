@@ -1,5 +1,10 @@
 # pyrattl release readiness procedure
 
+## 0.1.3 public record
+
+The [0.1.3 release checklist](release-checklist-0.1.3.md) records the checks and publication gates for this release. PyRattle has not yet been tested with real compiled Rattle programs because the compiler build has not finished.
+
+
 ## 0.1.2 public record
 
 The 0.1.2 release is recorded in [release-checklist-0.1.2.md](release-checklist-0.1.2.md). Its reviewed tag is `0225069321fbb3fee0b515dd9544030bfceb003c`, published 2026-12-24.

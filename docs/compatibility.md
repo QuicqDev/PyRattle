@@ -146,7 +146,7 @@ compatibility separately on every toolchain upgrade.
 From the repository root, install the exact candidate wheel in a new
 environment. Set `WHEEL` to its absolute path. Run on Linux with `/bin/cat`
 and an executable temporary directory. Install the previous final in `.venv-release` first. For a candidate
-following 0.1.2, use `.venv-release/bin/python -m pip install pyrattl==0.1.2`
+following 0.1.3, use `.venv-release/bin/python -m pip install pyrattl==0.1.3`
 after creating that environment.
 
 ```sh

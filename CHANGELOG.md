@@ -1,10 +1,26 @@
 # Changelog
 
-## Unreleased
+## 0.1.3 (2026-12-24)
 
-- Improved the README bridge diagram with transparent icons and an accessible
-  text alternative.
-- GitHub release records are now created automatically after PyPI publication.
+- Proof reports now remain `indeterminate` when a build fails without a
+  complete, matching Bazel failure event for the requested invocation and
+  target. A `failed` verdict now requires the confirmed Bazel failure shape.
+  Contradictory finish events, target completions, test summaries and invalid
+  test identities are rejected. Existing callers can continue to inspect the
+  report verdict and diagnostics.
+- Added transport checks for text, JSON, stderr, binary data and corrupt zlib
+  streams, plus broader cat integration coverage. JSON echo and word-count
+  examples now document the response types and failure behavior users should
+  expect.
+- Added isolated trusted-integration execution with per-test outcomes,
+  explicit skipped states and safer result handling.
+- Documented the installed API and CLI inventory, call signatures, result
+  types, error behavior and compatibility details. Updated release-readiness,
+  maintainer and installation guidance for this release.
+- Hardened the sandbox and CI setup for the integration checks.
+
+PyRattle has not yet been tested with real compiled Rattle programs because the
+compiler build has not finished.
 
 ## 0.1.2 (2026-12-24)
 
