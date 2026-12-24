@@ -44,8 +44,9 @@ Keep the revision and binary digest from the trusted build.
 ## Choosing a public API
 
 [PyPI 0.0.1](installation.md) provides `from pyrattl import run, run_json`.
-The inventory below covers [PyPI 0.1.2](https://pypi.org/project/pyrattl/0.1.2/).
-Install it with `python -m pip install pyrattl==0.1.2` in a fresh environment.
+The inventory below covers [PyPI 0.1.3](https://pypi.org/project/pyrattl/0.1.3/).
+Install it with `python -m pip install pyrattl==0.1.3` in a fresh environment.
+The dated 0.1.2 inventory review found matching names, signatures and CLI help. The same comparison remains valid for 0.1.3, whose published API and CLI are unchanged in this release.
 Check the installed package with
 `python -I scripts/check_install.py --checkout` from the repository root.
 

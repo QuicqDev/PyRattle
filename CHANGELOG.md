@@ -8,6 +8,9 @@
   Contradictory finish events, target completions, test summaries and invalid
   test identities are rejected. Existing callers can continue to inspect the
   report verdict and diagnostics.
+  Callers that currently treat `skipped` as the only non-failure outcome should
+  also handle `indeterminate` and inspect the diagnostics before accepting a
+  result.
 - Added transport checks for text, JSON, stderr, binary data and corrupt zlib
   streams, plus broader cat integration coverage. JSON echo and word-count
   examples now document the response types and failure behavior users should

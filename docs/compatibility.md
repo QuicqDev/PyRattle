@@ -52,7 +52,7 @@ environment. Importing either addition on 0.0.1 from PyPI fails.
 
 ## Call signatures and errors
 
-For the [0.1.2 inventory](support.md), use the [API reference](api/README.md)
+For the [0.1.3 inventory](support.md), use the [API reference](api/README.md)
 for exact signatures. For standalone calls, pass `executable, *args` to
 `run` or `run_bytes` and `executable, payload, *args` to `run_json`.
 The async functions use the same argument order. The `Program` methods

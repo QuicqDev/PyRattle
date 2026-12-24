@@ -45,9 +45,7 @@ EOF and writes one JSON document to standard output. PyRattle handles
 the pipes. Your client decides whether the reply means success.
 
 ```sh
-(
-for py in .venv/bin/python; do
-    "$py" -I - <<'PY' || exit 1
+.venv/bin/python -I - <<'PY'
 import sys
 from importlib.metadata import version
 from pyrattl import run_json
@@ -64,8 +62,6 @@ error = request([2, text])
 assert error == [1, "error", "invalid_request"]
 print("unknown version:", error)
 PY
-done
-)
 ```
 
 Expected output
@@ -176,12 +172,8 @@ Replay the published examples and the adapter fixtures on the installed wheel. T
 `/bin/cat`. Use an executable temporary directory.
 
 ```sh
-(
-for py in .venv/bin/python; do
-    "$py" -I -m unittest discover -s tests -p test_migration.py -v || exit 1
-done
+.venv/bin/python -I -m unittest discover -s tests -p test_migration.py -v
 .venv/bin/python -I -m unittest discover -s tests -p test_adapter.py -v
-)
 ```
 
 Expect three successful runs ending in `OK` with no skips. Keep the
