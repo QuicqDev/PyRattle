@@ -14,6 +14,8 @@ each combination.
 For a first call without a checkout, see [Start here](start-here.md).
 For automated work, see the [agent guide](agents.md).
 
+For the complete native setup and host checks, see the [toolchain requirements](toolchain-requirements.md).
+
 ## 1. Install the two versions side by side
 
 Use a POSIX shell at the root of a trusted PyRattle checkout. Keep that
