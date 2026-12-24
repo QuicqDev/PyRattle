@@ -73,15 +73,22 @@ only when that ref still points to the exact submitted commit. A moved or
 missing ref is left alone and produces a warning. The PR commit contains the
 same tree, so deleting the proposal ref does not lose the proposed commit.
 
-A separate closed-PR workflow removes `bot/<sha>` only for an unmerged,
-same-repository PR whose head name exactly matches `bot/` followed by 40
-lowercase hexadecimal characters. It ignores merged PRs, fork heads and every
-other branch name. It does not check out code and never executes PR content. The
-workflow has contents write permission only for its cleanup job. Deletion
-failures are warnings so branch cleanup cannot change the PR result.
+The bot branch reconciliation workflow runs on a closed pull request, daily at
+04:17 UTC, and by manual `workflow_dispatch`. The pull-request trigger runs
+only for a same-repository head. Scheduled and manual runs enumerate all
+branches and paginate all pull requests, so a conflicted or otherwise missed
+closed PR is handled by the next daily sweep. The job never checks out code or
+executes PR content and has write access only to repository contents.
+
+It considers only branch names matching `bot/` followed by 40 lowercase
+hexadecimal characters. A branch is kept when it has no matching PR, any open
+matching PR, or its current ref has moved since the closed PR head. Otherwise,
+the workflow re-reads the ref immediately before deleting it and deletes only
+when the current SHA exactly matches a closed PR head SHA. Missing refs and
+delete failures produce warnings and do not stop processing other branches.
 
 To recover a commit from a closed PR, open its **Commits** tab and copy the
 commit SHA, or use the SHA shown in the PR timeline. The bot commit remains in
 GitHub's commit database after its branch is deleted. If the commit is needed
-locally, fetch it by SHA or with `git fetch origin pull/<number>/head` and create
-a reviewed branch from it.
+locally, run `git fetch origin pull/<number>/head` and create a reviewed branch
+from the fetched commit.
