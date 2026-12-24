@@ -48,6 +48,66 @@ const action = async () => {{
     return json.loads(result.stdout)
 
 
+def run_create(
+    script: str,
+    *,
+    proposal_sha: str,
+    proposal_ref_sha=None,
+    parent_sha=None,
+    missing=False,
+):
+    base_sha = "b" * 40
+    proposal_ref_sha = proposal_sha if proposal_ref_sha is None else proposal_ref_sha
+    parent_sha = base_sha if parent_sha is None else parent_sha
+    wrapper = f"""
+const calls = [], refs = [], commits = [], prs = []
+const context = {{repo: {{owner:'QuicqDev',repo:'PyRattle'}}, payload: {{inputs: {{sha: process.env.PROPOSAL_SHA, title: 'Test title', body: 'Test body'}}}}}}
+const github = {{rest: {{git: {{}}, pulls: {{}}, users: {{}}}}}}
+github.rest.git.getRef = async args => {{
+  calls.push(['getRef', args])
+  if (args.ref === 'proposals/' + process.env.PROPOSAL_SHA) {{
+    if (process.env.MISSING === '1') throw Object.assign(new Error('missing'), {{status: 404}})
+    return {{data: {{object: {{sha: process.env.PROPOSAL_REF_SHA}}}}}}
+  }}
+  return {{data: {{object: {{sha: process.env.BASE_SHA}}}}}}
+}}
+github.rest.git.getCommit = async args => {{ calls.push(['getCommit', args]); return {{data: {{tree: {{sha: 'tree'}}, parents: [{{sha: process.env.PARENT_SHA}}]}}}} }}
+github.rest.git.createCommit = async args => {{ commits.push(args); return {{data: {{sha: 'c'.repeat(40)}}}} }}
+github.rest.git.createRef = async args => {{ refs.push(args); return {{}} }}
+github.rest.pulls.create = async args => {{ prs.push(args); return {{data: {{user: {{id: 7}}, head: {{sha: 'c'.repeat(40)}}, html_url: 'https://example.test/pr'}}}} }}
+github.rest.users.getByUsername = async () => {{ calls.push(['user']); return {{data: {{type: 'Bot', login: process.env.BOT_SLUG + '[bot]', id: 7}}}} }}
+const core = {{notice: message => calls.push(['notice', message])}}
+const action = async () => {{
+{script}
+}}
+;(async () => {{ await action(); process.stdout.write(JSON.stringify({{calls, refs, commits, prs}})) }})().catch(error => {{ process.stderr.write(String(error)); process.exit(1) }})
+"""
+    result = subprocess.run(
+        ["node", "-e", wrapper],
+        check=False,
+        env={
+            **os.environ,
+            "PROPOSAL_SHA": proposal_sha,
+            "PROPOSAL_REF_SHA": proposal_ref_sha,
+            "BASE_SHA": base_sha,
+            "PARENT_SHA": parent_sha,
+            "BOT_SLUG": "pyrattle-bot",
+            "MISSING": "1" if missing else "0",
+        },
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode:
+        return {
+            "error": result.stderr,
+            "calls": [],
+            "refs": [],
+            "commits": [],
+            "prs": [],
+        }
+    return json.loads(result.stdout)
+
+
 def run_sweep(script: str, state: dict) -> dict:
     wrapper = f"""
 const state = JSON.parse(process.env.STATE)
@@ -93,6 +153,10 @@ class BranchCleanupWorkflowTests(unittest.TestCase):
             ROOT / ".github/workflows/bot-pr.yml",
             "Remove proposal ref after verified PR creation",
         )
+        cls.create = workflow_script(
+            ROOT / ".github/workflows/bot-pr.yml",
+            "Create a new bot commit and open the PR as the app",
+        )
         cls.closed = workflow_script(
             ROOT / ".github/workflows/bot-branch-cleanup.yml",
             "Reconcile bot branches without checking out code",
@@ -116,7 +180,7 @@ class BranchCleanupWorkflowTests(unittest.TestCase):
                 {
                     "owner": "QuicqDev",
                     "repo": "PyRattle",
-                    "ref": f"heads/proposal/{self.sha}",
+                    "ref": f"proposals/{self.sha}",
                 }
             ],
         )
@@ -132,6 +196,34 @@ class BranchCleanupWorkflowTests(unittest.TestCase):
         failed = self.proposal_run(delete_error="500")
         self.assertEqual(len(failed["calls"]), 1)
         self.assertEqual(len(failed["warnings"]), 1)
+
+    def test_create_reads_proposals_ref_and_rejects_invalid_inputs(self):
+        good = run_create(self.create, proposal_sha=self.sha)
+        self.assertEqual(
+            good["calls"][0],
+            [
+                "getRef",
+                {
+                    "owner": "QuicqDev",
+                    "repo": "PyRattle",
+                    "ref": f"proposals/{self.sha}",
+                },
+            ],
+        )
+        self.assertEqual(len(good["commits"]), 1)
+        self.assertEqual(len(good["refs"]), 1)
+        self.assertEqual(len(good["prs"]), 1)
+
+        for kwargs in (
+            {"proposal_ref_sha": "b" * 40},
+            {"missing": True},
+            {"parent_sha": "c" * 40},
+        ):
+            with self.subTest(kwargs=kwargs):
+                rejected = run_create(self.create, proposal_sha=self.sha, **kwargs)
+                self.assertEqual(rejected["commits"], [])
+                self.assertEqual(rejected["refs"], [])
+                self.assertEqual(rejected["prs"], [])
 
     def base_state(
         self, *, branch=None, pulls=None, current=None, branches=None, errors=None
@@ -244,3 +336,6 @@ class BranchCleanupWorkflowTests(unittest.TestCase):
     def test_no_workflow_uses_pull_request_target(self):
         for path in (ROOT / ".github/workflows").glob("*.yml"):
             self.assertNotIn("pull_request_target", path.read_text(), path)
+        self.assertNotIn(
+            "heads/proposal/", (ROOT / ".github/workflows/bot-pr.yml").read_text()
+        )

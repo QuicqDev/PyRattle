@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       sha:
-        description: Full commit SHA pushed to proposal/<sha> in PyRattle
+        description: Full commit SHA pushed to refs/proposals/<sha> in PyRattle
         required: true
         type: string
       title:
@@ -52,8 +52,8 @@ jobs:
             }
             const repo = context.repo
             const {git, pulls, users} = github.rest
-            const ref = async name => (await git.getRef({...repo, ref: 'heads/' + name})).data.object.sha
-            if (await ref('proposal/' + sha) !== sha) throw new Error('Proposal SHA mismatch')
+            const ref = async name => (await git.getRef({...repo, ref: name})).data.object.sha
+            if (await ref('proposals/' + sha) !== sha) throw new Error('Proposal SHA mismatch')
             const base = await ref('main')
             const source = (await git.getCommit({...repo, commit_sha: sha})).data
             if (source.parents.length !== 1 || source.parents[0].sha !== base) {
@@ -81,14 +81,14 @@ jobs:
           github-token: ${{ steps.app.outputs.token }}
           script: |
             const sha = process.env.PROPOSAL_SHA
-            const refName = `proposal/${sha}`
+            const refName = `proposals/${sha}`
             if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('Invalid proposal SHA')
             try {
-              const current = await github.rest.git.getRef({...context.repo, ref: `heads/${refName}`})
+              const current = await github.rest.git.getRef({...context.repo, ref: refName})
               if (current.data.object.sha !== sha) {
                 core.warning(`Keeping ${refName}: it moved to ${current.data.object.sha}`)
               } else {
-                await github.rest.git.deleteRef({...context.repo, ref: `heads/${refName}`})
+                await github.rest.git.deleteRef({...context.repo, ref: refName})
               }
             } catch (error) {
               if (error.status === 404) core.warning(`Keeping ${refName}: ref is missing`)

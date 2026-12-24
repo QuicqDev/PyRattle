@@ -30,11 +30,13 @@ Existing PRs retain their original authors. Repository review rules still apply.
 Start with a single reviewed commit directly on the latest main. Use the
 PyRattle checkout with origin pointing to QuicqDev/PyRattle. Do not use this
 path for workflow changes. Review all submitted content before pushing.
-The proposal branch is public and retains the original commit attribution.
+The proposal ref is public and retains the original commit attribution. It uses
+the `refs/proposals/` namespace instead of a branch, so GitHub does not show
+branch activity or a stale Compare & pull request banner for each proposal.
 
 ```sh
 sha=$(git rev-parse HEAD)
-git push origin "HEAD:refs/heads/proposal/$sha"
+git push origin "HEAD:refs/proposals/$sha"
 gh workflow run bot-pr.yml --repo QuicqDev/PyRattle --ref main \
   -f sha="$sha" -f title="Describe the change" \
   -f body="Summarize the change, tests and issue references."
@@ -68,7 +70,7 @@ To disable access, remove the app's federation policy and uninstall the app.
 
 ## Branch cleanup
 
-After the bot workflow verifies and opens a PR, it deletes `proposal/<sha>`
+After the bot workflow verifies and opens a PR, it deletes `proposals/<sha>`
 only when that ref still points to the exact submitted commit. A moved or
 missing ref is left alone and produces a warning. The PR commit contains the
 same tree, so deleting the proposal ref does not lose the proposed commit.
