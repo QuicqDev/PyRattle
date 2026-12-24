@@ -6,9 +6,30 @@
 
 <p align="center">Call compiled <a href="https://github.com/anthropics/rattle">Rattle</a> programs from Python with UTF-8 text, bytes, or JSON over standard I/O.</p>
 
-PyRattle starts a trusted executable as a child process and provides a small
-Python interface for sending input and receiving output. It has no third-party
-runtime dependencies.
+<p align="center">
+  <a href="https://pypi.org/project/pyrattl/"><img src="https://img.shields.io/pypi/v/pyrattl" alt="PyPI version"></a>
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB" alt="Python 3.10+">
+  <a href="https://github.com/QuicqDev/PyRattle/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-277A62" alt="MIT license"></a>
+</p>
+
+PyRattle is the Python bridge for a compiled Rattle program. It starts the
+executable as a child process, sends input over standard I/O, and returns the
+text, bytes, or JSON response to the Python caller. This lets a Python
+application use Rattle components without native bindings or a bundled
+compiler.
+
+The integration has three parts.
+
+```text
+Rattle source --(Rattle compiler and Bazel)--> compiled executable
+                                                   ^
+                                                   | standard I/O
+                                            Python application
+                                               (PyRattle)
+```
+
+PyRattle passes arguments directly to the executable and starts a fresh process
+for each call. The executable and toolchain remain under your control.
 
 ## Quickstart
 
@@ -18,8 +39,7 @@ Install PyRattle in a Python 3.10 or newer environment.
 python -m pip install pyrattl
 ```
 
-Point `run` at a compiled Rattle executable. The executable path is explicit,
-and each call starts a fresh process.
+Build or obtain a trusted Rattle executable, then call it by path.
 
 ```python
 from pyrattl import run
@@ -28,10 +48,13 @@ result = run("./rattle-hello", input="Hello, Rattle!\n", timeout=5)
 print(result.stdout)
 ```
 
+The path may be absolute or relative to Python’s working directory. PyRattle
+never searches `PATH` for the program.
+
 ## Usage
 
-Use `run_json` for one JSON request and response. Use `run_bytes` when the
-program exchanges binary data.
+Use `run` for UTF-8 text, `run_bytes` for binary data, and `run_json` for one
+JSON request and response.
 
 ```python
 from pyrattl import run, run_bytes, run_json
@@ -43,11 +66,16 @@ data = run_bytes(binary, input=b"\x00\x01", timeout=5)
 payload = run_json(binary, {"items": [1, 2, 3]}, timeout=5)
 ```
 
-The compiled program must be available locally. See the hosted documentation
-for installation details, API reference, examples, and troubleshooting.
+A nonzero exit raises an error by default. Set `check=False` to inspect the
+return code and diagnostics. Timeouts raise `subprocess.TimeoutExpired`.
+
+## Documentation
+
+The hosted documentation has the complete API reference, installation guidance,
+Rattle integration examples, JSON protocol details, and troubleshooting.
 
 - [PyRattle documentation](https://quicqdev.github.io/PyRattle/)
 - [Getting started](https://quicqdev.github.io/PyRattle/markdown/start-here.md)
-- [API reference](https://quicqdev.github.io/PyRattle/api/)
 - [First run example](https://quicqdev.github.io/PyRattle/markdown/first-run.md)
+- [API reference](https://quicqdev.github.io/PyRattle/api/)
 - [Troubleshooting](https://quicqdev.github.io/PyRattle/markdown/troubleshooting.md)
