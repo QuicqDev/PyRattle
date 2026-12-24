@@ -1,12 +1,17 @@
 import hashlib
-import subprocess
-import sys
+import importlib.util
+import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
-from tools.check_external_project import PINNED_REVISION, check
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location(
+    "check_pins", ROOT / "scripts/check_pins.py"
+)
+assert SPEC and SPEC.loader
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
 
 
 class ExternalProjectPinTests(unittest.TestCase):
@@ -14,26 +19,48 @@ class ExternalProjectPinTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        (self.root / "rattle").mkdir()
-        (self.root / "rattle/BUILD.bazel").write_bytes(b"fixture")
-        self.manifest = self.root / "manifest"
-        self.manifest.write_text(
-            hashlib.sha256(b"fixture").hexdigest() + "  BUILD.bazel\n", encoding="ascii"
+        (self.root / "tools").mkdir()
+        (self.root / "templates/starter").mkdir(parents=True)
+        (self.root / "bazel").mkdir()
+        (self.root / "templates/starter/.bazelversion").write_text("9.3.1\n")
+        self.rule_hash = "a" * 64
+        (self.root / "tools/external-project.sha256").write_text(
+            self.rule_hash
+            + "  bazel/rules.bzl\n"
+            + self.rule_hash
+            + "  bazel/proofs.bzl\n"
+        )
+        self._write_pins()
+
+    def _write_pins(self) -> None:
+        manifest = self.root / "tools/external-project.sha256"
+        (self.root / "tools/pins.json").write_text(
+            json.dumps(
+                {
+                    "upstream_sha": "0" * 40,
+                    "bazel": "9.3.1",
+                    "rule_hashes": {
+                        "bazel/rules.bzl": self.rule_hash,
+                        "bazel/proofs.bzl": self.rule_hash,
+                    },
+                    "external_manifest": hashlib.sha256(
+                        manifest.read_bytes()
+                    ).hexdigest(),
+                }
+            )
         )
 
-    @patch("tools.check_external_project._revision")
-    def test_pinned_revision_and_manifest_pass(self, revision) -> None:
-        revision.return_value = PINNED_REVISION
-        check(self.root, self.manifest)
+    def test_repository_pins_pass(self) -> None:
+        MODULE.check(self.root)
 
-    @patch("tools.check_external_project._revision", return_value="0" * 40)
-    def test_wrong_revision_is_rejected(self, _revision) -> None:
-        with self.assertRaisesRegex(ValueError, "HEAD differs"):
-            check(self.root, self.manifest)
+    def test_rule_tampering_is_rejected(self) -> None:
+        pins = json.loads((self.root / "tools/pins.json").read_text())
+        pins["rule_hashes"]["bazel/rules.bzl"] = "b" * 64
+        (self.root / "tools/pins.json").write_text(json.dumps(pins))
+        with self.assertRaisesRegex(ValueError, "rule hash mismatch"):
+            MODULE.check(self.root)
 
-    @patch("tools.check_external_project._revision", return_value=PINNED_REVISION)
-    def test_modified_manifest_file_is_rejected(self, _revision) -> None:
-        (self.root / "rattle/BUILD.bazel").write_bytes(b"changed")
-        with self.assertRaisesRegex(ValueError, "manifest mismatch"):
-            check(self.root, self.manifest)
-
+    def test_manifest_tampering_is_rejected(self) -> None:
+        (self.root / "tools/external-project.sha256").write_text("changed\n")
+        with self.assertRaisesRegex(ValueError, "external manifest hash mismatch"):
+            MODULE.check(self.root)
