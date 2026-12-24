@@ -89,3 +89,29 @@ class CompilerDiagnosticsTests(unittest.TestCase):
                 self.assertEqual(
                     parse_diagnostics(raw), (Diagnostic(raw, "bad", "error"),)
                 )
+
+    def test_compatible_severity_and_code_are_preserved(self) -> None:
+        stderr = (
+            b"warning[Wunused]: unused value\n"
+            b" --> src/main.rt:2:7\n"
+            b"help: remove it\n"
+            b"note: this is informational\n"
+        )
+        warning, help_item, note = parse_diagnostics(stderr)
+        self.assertEqual(
+            warning,
+            Diagnostic(
+                warning.raw,
+                "unused value",
+                "warning",
+                "src/main.rt",
+                2,
+                7,
+                "Wunused",
+            ),
+        )
+        self.assertEqual(help_item, Diagnostic(help_item.raw, "remove it", "help"))
+        self.assertEqual(
+            note, Diagnostic(note.raw, "this is informational", "note")
+        )
+        self.assertEqual(warning.raw + help_item.raw + note.raw, stderr)

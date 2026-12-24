@@ -22,11 +22,14 @@ exit status even when stderr is empty. Treat messages and paths as untrusted
 text and avoid logging sensitive output.
 
 The pinned [CLI renderer](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/compiler/cli/src/render.rt)
-prints text. Each `error: ` or `note: ` header starts a record. The parser reads
+prints text. Each `error: ` or `note: ` header starts a record. The parser also
+accepts compatible `warning: `, `help: ` and `error[CODE]: ` headers when a
+tool emits them. The parser reads
 an immediately following `--> path:line:column` for errors and the inline
 locations for macro calls, borrows, moves and values in notes. Coordinates
 are one-based. Missing or malformed positions stay `None`. The renderer
-supplies no diagnostic code, so `code` stays `None`.
+supplies no diagnostic code, so `code` stays `None`. A bracketed code is
+retained when another supported frontend supplies one.
 
 Empty stderr gives an empty tuple. Unrecognized initial output becomes a
 record with no severity. Excerpts, counts and other trailing lines remain in
