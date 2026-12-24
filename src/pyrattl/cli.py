@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import NoReturn
 
 from .project import Project, validate_target
-from .toolchain import discover
+from .toolchain import _BAZEL_PIN, discover
 
 _FILES = (
     "README.md",
@@ -166,24 +166,42 @@ def _doctor(args: argparse.Namespace) -> int:
                 )
             ok = False
         elif tool.status == "unsupported":
-            print(f"{name} unsupported ({tool.version}). Use native Bazel 9.3.1.")
+            print(
+                f"bazel incompatible ({tool.version}). "
+                f"Use --bazel FILE with native Bazel {_BAZEL_PIN}."
+            )
             ok = False
         elif tool.status == "detected":
-            print(f"{name} detected {tool.version}")
-        elif name == "rattle":
-            print("rattle found. Version unknown. Check the revision separately.")
-        elif args.probe_versions and getattr(args, name) is not None:
-            print(
-                f"{name} version unknown. Check the trusted binary and its --version banner."
+            detail = (
+                "Matches the pinned version."
+                if name == "bazel"
+                else "Compatibility unverified. Check your project's AnTT requirements."
             )
+            print(f"{name} detected {tool.version}. {detail}")
+        elif name == "rattle":
+            print(
+                "rattle unverified. No version flag. "
+                "Check the compiler's source revision against the pin in docs/toolchain.md."
+            )
+        elif args.probe_versions and getattr(args, name) is not None:
             if name == "bazel":
                 print(
-                    "Use native Bazel 9.3.1 for --bazel. Bazelisk may download tools."
+                    "bazel unverified. No recognized version. "
+                    f"Check --bazel points to native Bazel {_BAZEL_PIN}. "
+                    "Bazelisk is skipped because it may download tools."
+                )
+            else:
+                print(
+                    "antt unverified. No recognized version. "
+                    "Check that the trusted file runs with --version and prints "
+                    "antt X.Y.Z (build STAMP)."
                 )
             ok = False
         else:
+            binary = "native Bazel" if name == "bazel" else "AnTT"
             print(
-                f"{name} found. Version unknown. To query a trusted file use --{name} FILE --probe-versions."
+                f"{name} unverified. Version not requested. "
+                f"To probe trusted {binary}, use --{name} FILE --probe-versions."
             )
     return int(not ok)
 
