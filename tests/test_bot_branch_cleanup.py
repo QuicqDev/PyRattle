@@ -10,8 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def workflow_script(path: Path, step_name: str) -> str:
     lines = path.read_text().splitlines()
-    marker = f"      - name: {step_name}"
-    start = lines.index(marker)
+    start = lines.index(f"      - name: {step_name}")
     script = lines.index("          script: |", start) + 1
     body = []
     for line in lines[script:]:
@@ -21,33 +20,42 @@ def workflow_script(path: Path, step_name: str) -> str:
     return "\n".join(body)
 
 
-def run_script(script: str, env: dict[str, str], *, missing=False, delete_error=None):
+def run_sweep(script: str, state: dict) -> dict:
     wrapper = f"""
+const state = JSON.parse(process.env.STATE)
 const calls = []
 const warnings = []
-const github = {{rest: {{git: {{
-  getRef: async () => {{
-    {"throw Object.assign(new Error('missing'), {status: 404})" if missing else "return {data: {object: {sha: process.env.CURRENT_SHA}}}"}
-  }},
-  deleteRef: async (_args) => {{
-    calls.push(_args)
-    {f"throw Object.assign(new Error('delete failed'), {{status: {delete_error}}})" if delete_error else ("throw Object.assign(new Error('missing'), {status: 404})" if missing else "return {}")}
-  }},
-}}}}}}
-const context = {{repo: {{owner: 'QuicqDev', repo: 'PyRattle'}}}}
+const github = {{rest: {{repos: {{}}, pulls: {{}}, git: {{}}}}}}
+github.rest.repos.listBranches = Symbol('listBranches')
+github.rest.pulls.list = Symbol('listPulls')
+github.paginate = async (method, params) => {{
+  if (method === github.rest.repos.listBranches) return state.branches
+  return state.pulls[params.head] || []
+}}
+github.rest.git.getRef = async params => {{
+  const ref = state.refs[params.ref]
+  if (!ref) throw Object.assign(new Error('missing'), {{status: 404}})
+  return {{data: {{object: {{sha: ref}}}}}}
+}}
+github.rest.git.deleteRef = async params => {{
+  calls.push(params)
+  if (state.deleteErrors.includes(params.ref)) throw Object.assign(new Error('delete failed'), {{status: 500}})
+}}
+const context = {{repo: {{owner: 'QuicqDev', repo: 'PyRattle'}}, eventName: 'schedule'}}
 const core = {{warning: message => warnings.push(message)}}
 const action = async () => {{
 {script}
 }}
-;(async () => {{
-  await action()
-  process.stdout.write(JSON.stringify({{calls, warnings}}))
-}})().catch(error => {{ process.stderr.write(String(error)); process.exit(1) }})
+;(async () => {{ await action(); process.stdout.write(JSON.stringify({{calls, warnings}})) }})().catch(error => {{ process.stderr.write(String(error)); process.exit(1) }})
 """
     result = subprocess.run(
         ["node", "-e", wrapper],
         check=False,
-        env={**os.environ, **env},
+        env={
+            **os.environ,
+            "REPOSITORY": "QuicqDev/PyRattle",
+            "STATE": json.dumps(state),
+        },
         capture_output=True,
         text=True,
     )
@@ -59,100 +67,76 @@ const action = async () => {{
 @unittest.skipUnless(shutil.which("node"), "Node.js is unavailable")
 class BranchCleanupWorkflowTests(unittest.TestCase):
     sha = "a" * 40
+    branch = f"bot/{sha}"
 
     @classmethod
     def setUpClass(cls):
-        cls.proposal = workflow_script(
-            ROOT / ".github/workflows/bot-pr.yml",
-            "Remove proposal ref after verified PR creation",
-        )
-        cls.closed = workflow_script(
+        cls.sweep = workflow_script(
             ROOT / ".github/workflows/bot-branch-cleanup.yml",
-            "Remove an unmerged same-repository bot branch",
+            "Reconcile bot branches without checking out code",
         )
 
-    def proposal_run(self, **kwargs):
-        missing = kwargs.pop("missing", False)
-        delete_error = kwargs.pop("delete_error", None)
-        return run_script(
-            self.proposal,
-            {"PROPOSAL_SHA": self.sha, "CURRENT_SHA": self.sha, **kwargs},
-            missing=missing,
-            delete_error=delete_error,
-        )
-
-    def closed_run(self, **kwargs):
-        missing = kwargs.pop("missing", False)
-        delete_error = kwargs.pop("delete_error", None)
-        return run_script(
-            self.closed, kwargs, missing=missing, delete_error=delete_error
-        )
-
-    def test_proposal_exact_sha_is_deleted(self):
-        result = self.proposal_run()
-        self.assertEqual(
-            result["calls"],
-            [
-                {
-                    "owner": "QuicqDev",
-                    "repo": "PyRattle",
-                    "ref": f"heads/proposal/{self.sha}",
-                }
-            ],
-        )
-        self.assertEqual(result["warnings"], [])
-
-    def test_proposal_moved_missing_and_delete_error_are_safe(self):
-        moved = self.proposal_run(CURRENT_SHA="b" * 40)
-        self.assertEqual(moved["calls"], [])
-        self.assertEqual(len(moved["warnings"]), 1)
-        missing = run_script(self.proposal, {"PROPOSAL_SHA": self.sha}, missing=True)
-        self.assertEqual(missing["calls"], [])
-        self.assertEqual(len(missing["warnings"]), 1)
-        failed = self.proposal_run(delete_error="500")
-        self.assertEqual(len(failed["calls"]), 1)
-        self.assertEqual(len(failed["warnings"]), 1)
-
-    def test_closed_bot_branch_is_deleted(self):
-        result = self.closed_run(
-            REPOSITORY="QuicqDev/PyRattle",
-            HEAD_REPOSITORY="QuicqDev/PyRattle",
-            HEAD_REF=f"bot/{self.sha}",
-            MERGED="false",
-        )
-        self.assertEqual(
-            result["calls"],
-            [{"owner": "QuicqDev", "repo": "PyRattle", "ref": f"heads/bot/{self.sha}"}],
-        )
-
-    def test_closed_branch_rejects_merged_fork_wrong_and_missing(self):
-        common = {
-            "REPOSITORY": "QuicqDev/PyRattle",
-            "HEAD_REPOSITORY": "QuicqDev/PyRattle",
-            "MERGED": "false",
-        }
-        for ref, repository, merged in (
-            ("bot/main", common["HEAD_REPOSITORY"], "false"),
-            ("main", common["HEAD_REPOSITORY"], "false"),
-            ("t3/x", common["HEAD_REPOSITORY"], "false"),
-            (f"bot/{self.sha}", "fork/other", "false"),
-            (f"bot/{self.sha}", common["HEAD_REPOSITORY"], "true"),
-        ):
-            with self.subTest(ref=ref, repository=repository, merged=merged):
-                result = self.closed_run(
-                    **{
-                        **common,
-                        "HEAD_REPOSITORY": repository,
-                        "HEAD_REF": ref,
-                        "MERGED": merged,
-                    }
+    def state(self, *, pulls=None, current=None, branches=None, errors=None):
+        return {
+            "branches": branches
+            or [{"name": self.branch, "commit": {"sha": self.sha}}],
+            "pulls": {
+                f"QuicqDev:{self.branch}": (
+                    pulls
+                    if pulls is not None
+                    else [{"state": "closed", "head": {"sha": self.sha}}]
                 )
-                self.assertEqual(result["calls"], [])
-        missing = self.closed_run(
-            **{**common, "HEAD_REF": f"bot/{self.sha}"}, missing=True
+            },
+            "refs": {f"heads/{self.branch}": current or self.sha},
+            "deleteErrors": errors or [],
+        }
+
+    def test_closed_unmerged_and_merged_leftovers_are_deleted(self):
+        result = run_sweep(self.sweep, self.state())
+        self.assertEqual(len(result["calls"]), 1)
+        merged = run_sweep(
+            self.sweep,
+            self.state(pulls=[{"state": "closed", "head": {"sha": self.sha}}]),
         )
-        self.assertEqual(
-            missing["calls"],
-            [{"owner": "QuicqDev", "repo": "PyRattle", "ref": f"heads/bot/{self.sha}"}],
+        self.assertEqual(len(merged["calls"]), 1)
+
+    def test_open_open_plus_closed_no_pr_and_moved_are_kept(self):
+        cases = (
+            self.state(pulls=[{"state": "open", "head": {"sha": self.sha}}]),
+            self.state(
+                pulls=[
+                    {"state": "open", "head": {"sha": self.sha}},
+                    {"state": "closed", "head": {"sha": self.sha}},
+                ]
+            ),
+            self.state(pulls=[]),
+            self.state(current="b" * 40),
         )
-        self.assertEqual(len(missing["warnings"]), 1)
+        for state in cases:
+            with self.subTest(state=state):
+                self.assertEqual(run_sweep(self.sweep, state)["calls"], [])
+
+    def test_wrong_name_is_kept(self):
+        state = self.state(branches=[{"name": "bot/main", "commit": {"sha": self.sha}}])
+        self.assertEqual(run_sweep(self.sweep, state)["calls"], [])
+
+    def test_delete_failure_does_not_stop_next_branch(self):
+        second = "b" * 40
+        state = self.state(
+            branches=[
+                {"name": self.branch, "commit": {"sha": self.sha}},
+                {"name": f"bot/{second}", "commit": {"sha": second}},
+            ]
+        )
+        state["pulls"][f"QuicqDev:bot/{second}"] = [
+            {"state": "closed", "head": {"sha": second}}
+        ]
+        state["refs"][f"heads/bot/{second}"] = second
+        state["deleteErrors"] = [f"heads/{self.branch}"]
+        result = run_sweep(self.sweep, state)
+        self.assertEqual(len(result["calls"]), 2)
+        self.assertEqual(len(result["warnings"]), 1)
+
+    def test_no_workflow_uses_pull_request_target(self):
+        for path in (ROOT / ".github/workflows").glob("*.yml"):
+            self.assertNotIn("pull_request_target", path.read_text(), path)

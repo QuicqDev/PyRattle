@@ -1,39 +1,51 @@
-name: Remove closed PyRattle bot branches
+name: Reconcile PyRattle bot branches
 
 on:
-  # Use the trusted default-branch workflow even when the closed PR conflicts.
-  pull_request_target:
+  pull_request:
     types: [closed]
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
 
 permissions: {}
 
 jobs:
   cleanup:
-    if: github.repository == 'QuicqDev/PyRattle'
+    if: github.repository == 'QuicqDev/PyRattle' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: write
+      pull-requests: read
     steps:
-      - name: Remove an unmerged same-repository bot branch
+      - name: Reconcile bot branches without checking out code
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           REPOSITORY: ${{ github.repository }}
-          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          MERGED: ${{ github.event.pull_request.merged }}
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
             const repository = process.env.REPOSITORY
-            const headRepository = process.env.HEAD_REPOSITORY
-            const headRef = process.env.HEAD_REF
-            const merged = process.env.MERGED === 'true'
-            if (repository !== 'QuicqDev/PyRattle' || headRepository !== repository || merged) return
-            if (!/^bot\/[0-9a-f]{40}$/.test(headRef)) return
-            try {
-              await github.rest.git.deleteRef({...context.repo, ref: `heads/${headRef}`})
-            } catch (error) {
-              if (error.status === 404) core.warning(`Branch ${headRef} is already absent`)
-              else core.warning(`Could not delete ${headRef}: ${error.message}`)
+            if (repository !== 'QuicqDev/PyRattle') throw new Error('Unexpected repository')
+            const branches = await github.paginate(github.rest.repos.listBranches, {
+              ...context.repo, per_page: 100
+            })
+            for (const branch of branches) {
+              if (!/^bot\/[0-9a-f]{40}$/.test(branch.name)) continue
+              try {
+                const pulls = await github.paginate(github.rest.pulls.list, {
+                  ...context.repo, head: `QuicqDev:${branch.name}`, state: 'all', per_page: 100
+                })
+                if (!pulls.length || pulls.some(pull => pull.state === 'open')) continue
+                const current = await github.rest.git.getRef({
+                  ...context.repo, ref: `heads/${branch.name}`
+                })
+                if (!pulls.some(pull => pull.head.sha === current.data.object.sha)) continue
+                await github.rest.git.deleteRef({
+                  ...context.repo, ref: `heads/${branch.name}`
+                })
+              } catch (error) {
+                if (error.status === 404) core.warning(`Branch ${branch.name} is already absent`)
+                else core.warning(`Could not reconcile ${branch.name}: ${error.message}`)
+              }
             }
