@@ -75,3 +75,41 @@ unlinking a user-visible name.
 [args]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/compiler/cli/src/arguments.rt
 [patch]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/compiler/cli/rattle/src/build/executable.rt
 [issue]: https://github.com/anthropics/rattle/issues/150
+
+## Pull Python distributions from GitHub Packages
+
+The [pyrattl package](https://github.com/QuicqDev/PyRattle/pkgs/container/pyrattl)
+stores a wheel and a source archive as an OCI artifact. Use
+[ORAS](https://oras.land/docs/installation) to download both files.
+For a private package, first run `oras login ghcr.io` with your GitHub
+username and a classic personal access token with `read:packages` and
+access to the package. Choose a published tag from the package page.
+
+```sh
+version=0.1.3
+oras pull "ghcr.io/quicqdev/pyrattl:$version" -o dist
+sha256sum "dist/pyrattl-$version-py3-none-any.whl" "dist/pyrattl-$version.tar.gz"
+```
+
+Compare both digests with the file details on
+[PyPI](https://pypi.org/project/pyrattl/#files) for that version.
+Neither file includes a Rattle compiler.
+
+### Maintaining the mirror
+
+The original 0.0.1 upload was manual. Keep that manifest available.
+[Mirror pyrattl to GHCR](../.github/workflows/packages.yml) reads its media
+types by digest and copies the verified PyPI files without rebuilding them.
+After **Publish pyrattl** succeeds on main, the mirror looks for the same
+commit and publication run link in the GitHub release. Keep that link in
+the release notes. A rehearsal produces no matching release.
+
+If the workflow lacks write access, open the package page, then **Package
+settings → Manage Actions access → Add repository**. Select
+**QuicqDev/PyRattle** and set its role to **Write**. Leave visibility unchanged.
+
+To backfill or retry, open **Actions → Mirror pyrattl to GHCR → Run workflow**,
+choose **main**, and enter one PyPI version without a leading `v`. Wait for
+each run to finish before starting another. Matching version tags are reused.
+A digest conflict stops the run. Only the highest stable version across GHCR
+and non-yanked PyPI releases can set `latest`.
