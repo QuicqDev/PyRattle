@@ -19,7 +19,7 @@ module.exports = {
     {
       type: 'category',
       label: 'Rattle development',
-      items: ['project', 'cli', 'toolchain', 'build', 'compiler', 'compiler_diagnostics',
+      items: ['project', 'cli', 'toolchain', 'toolchain-requirements', 'build', 'compiler', 'compiler_diagnostics',
         'artifacts', 'external-project', 'testing', 'incremental'],
     },
     {
