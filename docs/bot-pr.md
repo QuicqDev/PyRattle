@@ -65,3 +65,23 @@ before approving.
 ## Disable access
 
 To disable access, remove the app's federation policy and uninstall the app.
+
+## Branch cleanup
+
+After the bot workflow verifies and opens a PR, it deletes `proposal/<sha>`
+only when that ref still points to the exact submitted commit. A moved or
+missing ref is left alone and produces a warning. The PR commit contains the
+same tree, so deleting the proposal ref does not lose the proposed commit.
+
+A separate closed-PR workflow removes `bot/<sha>` only for an unmerged,
+same-repository PR whose head name exactly matches `bot/` followed by 40
+lowercase hexadecimal characters. It ignores merged PRs, fork heads and every
+other branch name. It does not check out code and never executes PR content. The
+workflow has contents write permission only for its cleanup job. Deletion
+failures are warnings so branch cleanup cannot change the PR result.
+
+To recover a commit from a closed PR, open its **Commits** tab and copy the
+commit SHA, or use the SHA shown in the PR timeline. The bot commit remains in
+GitHub's commit database after its branch is deleted. If the commit is needed
+locally, fetch it by SHA or with `git fetch origin pull/<number>/head` and create
+a reviewed branch from it.

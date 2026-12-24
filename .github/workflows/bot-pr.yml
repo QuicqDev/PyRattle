@@ -73,3 +73,24 @@ jobs:
               throw new Error('Verify the PR author and head manually: ' + pr.html_url)
             }
             core.notice(pr.html_url)
+      - name: Remove proposal ref after verified PR creation
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PROPOSAL_SHA: ${{ inputs.sha }}
+        with:
+          github-token: ${{ steps.app.outputs.token }}
+          script: |
+            const sha = process.env.PROPOSAL_SHA
+            const refName = `proposal/${sha}`
+            if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('Invalid proposal SHA')
+            try {
+              const current = await github.rest.git.getRef({...context.repo, ref: `heads/${refName}`})
+              if (current.data.object.sha !== sha) {
+                core.warning(`Keeping ${refName}: it moved to ${current.data.object.sha}`)
+              } else {
+                await github.rest.git.deleteRef({...context.repo, ref: `heads/${refName}`})
+              }
+            } catch (error) {
+              if (error.status === 404) core.warning(`Keeping ${refName}: ref is missing`)
+              else core.warning(`Could not delete ${refName}: ${error.message}`)
+            }
