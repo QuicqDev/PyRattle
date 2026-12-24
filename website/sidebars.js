@@ -30,7 +30,7 @@ module.exports = {
     {
       type: 'category',
       label: 'Verification',
-      items: ['contracts', 'verify', 'assumptions'],
+      items: ['contracts', 'verify', 'assumptions', 'action-record'],
     },
     {
       type: 'category',
