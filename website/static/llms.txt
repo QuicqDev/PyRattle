@@ -4,6 +4,7 @@
 
 ## Choose a guide
 
+- [Beginner path](https://quicqdev.github.io/PyRattle/markdown/beginner.md) is the shortest introduction.
 - [Start here](https://quicqdev.github.io/PyRattle/markdown/start-here.md) for the first steps.
 - [Developers](https://quicqdev.github.io/PyRattle/markdown/developers.md) for application integration.
 - [Toolchain requirements](https://quicqdev.github.io/PyRattle/markdown/toolchain-requirements.md) for native Rattle, AnTT and Bazel setup.
@@ -16,6 +17,11 @@
 - [Published site revision](https://quicqdev.github.io/PyRattle/revision.txt) gives the full Git commit for these guides.
 - [API by revision](https://quicqdev.github.io/PyRattle/api/) lists available source commits. Match the wheel's build record before using a signature.
 - [Support matrix](https://quicqdev.github.io/PyRattle/markdown/support.md) distinguishes bridge tests from native evidence.
+
+## Maintainer controls
+
+- [Maintainer documentation](https://quicqdev.github.io/PyRattle/markdown/maintainer.md) indexes release and evidence procedures.
+- [0.1.2 release checklist](https://quicqdev.github.io/PyRattle/markdown/release-checklist-0.1.2.md) records the checks required before publication.
 
 ## Run and interpret checks
 
