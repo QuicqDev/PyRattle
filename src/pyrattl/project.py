@@ -16,6 +16,25 @@ if TYPE_CHECKING:
     from .incremental import IncrementalResult
     from .proof import Mode, ProofProvenance, ProofReport
     from .testing import TestResult
+else:
+    # Resolve the public types only when a caller evaluates the annotations.
+    # Importing the operation modules here would also import Project mid-definition.
+    from importlib import import_module as _import_module  # noqa: F401 - used by ForwardRef
+    from typing import ForwardRef as _ForwardRef
+    from typing import Optional as _Optional
+
+    def _deferred(module: str, name: str) -> _ForwardRef:
+        return _ForwardRef(f"_import_module('pyrattl.{module}').{name}")
+
+    BuildResult = _deferred("build", "BuildResult")
+    IncrementalResult = _deferred("incremental", "IncrementalResult")
+    Mode = _deferred("proof", "Mode")
+    # Python 3.10 cannot apply | None directly to a ForwardRef.
+    ProofProvenance = _Optional[  # noqa: UP045
+        _deferred("proof", "ProofProvenance")
+    ]
+    ProofReport = _deferred("proof", "ProofReport")
+    TestResult = _deferred("testing", "TestResult")
 
 __all__ = ["CommandResult", "Project", "validate_target"]
 
