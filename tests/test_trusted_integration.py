@@ -1,11 +1,14 @@
 import hashlib
+import json
 import os
 import platform
 import shlex
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -48,6 +51,7 @@ class TrustedIntegrationTests(unittest.TestCase):
                 text=True,
             ).strip()
 
+        self.git = git
         git("init", "-q")
         git("add", "scripts", "integration")
         git("commit", "-qm", "fixture")
@@ -96,17 +100,19 @@ exec /bin/cat
 
     def test_private_runs_use_committed_suite_and_clean_up(self):
         self.suite.write_text("raise RuntimeError('untrusted override')")
+        runs = []
         for _ in range(2):
+            self.log.write_text("")
             result = self.invoke(*self.args)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIn("Ran 2 tests", result.stderr)
-        first, second, third, fourth = self.log.read_text().splitlines()
-        self.assertEqual(first, second)
-        self.assertEqual(third, fourth)
-        self.assertNotEqual(first, third)
-        for path in (first, third):
-            self.assertEqual(Path(path).parent, Path("/tmp"))
-            self.assertFalse(Path(path).exists())
+            lines = self.log.read_text().splitlines()
+            self.assertGreaterEqual(len(lines), 2)
+            self.assertEqual(lines, [lines[0]] * len(lines))
+            self.assertEqual(Path(lines[0]).parent, Path("/tmp"))
+            self.assertFalse(Path(lines[0]).exists())
+            runs.append(lines)
+        self.assertEqual(len(runs[0]), len(runs[1]))
+        self.assertNotEqual(runs[0][0], runs[1][0])
 
     def test_reject_before_execution(self):
         for index, value in (
@@ -124,6 +130,130 @@ exec /bin/cat
         self.cat.chmod(0o600)
         self.assertNotEqual(self.invoke(*self.args).returncode, 0)
         self.assertFalse(self.log.exists())
+
+    def test_result_is_machine_readable_and_build_is_not_claimed(self):
+        result_path = self.root / "result.json"
+        result = self.invoke(*(self.args + ["--result-json", str(result_path)]))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result_path.read_text())
+        self.assertEqual(
+            report["stages"],
+            {"build": "not_run", "input_verification": "passed", "execution": "passed"},
+        )
+        self.assertFalse(report["network_isolated"])
+        self.assertEqual(report["sandbox"], "none")
+        self.assertGreaterEqual(report["ran"], 2)
+        self.assertEqual(len(report["passed"]), report["ran"])
+        self.assertEqual(report["failed"], [])
+        self.assertEqual(report["skipped"], [])
+
+    def test_skip_count_comes_from_unittest(self):
+        self.suite.write_text(
+            self.suite.read_text().replace(
+                "    def test_json(",
+                '    @unittest.skip("skipped skipped")\n    def test_json(',
+            )
+        )
+        self.git("commit", "-qam", "skip one")
+        self.args[1] = self.git("rev-parse", "HEAD")
+        path = self.root / "result.json"
+        result = self.invoke(*self.args, "--result-json", str(path))
+        self.assertNotEqual(result.returncode, 0)
+        report = json.loads(path.read_text())
+        self.assertEqual(report["stages"]["execution"], "failed")
+        self.assertEqual(report["skipped"], ["__main__.RattleCatTests.test_json"])
+        self.assertTrue(set(report["passed"]).isdisjoint(report["skipped"]))
+
+    def test_network_fixture_runs_inside_networkless_sandbox(self):
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen()
+            listener.settimeout(1)
+            self.cat.write_text(f"""#!/usr/bin/python3
+import errno, socket, sys
+with socket.socket() as sock:
+    sock.settimeout(1)
+    status = sock.connect_ex({listener.getsockname()!r})
+    if status != errno.ECONNREFUSED or socket.if_nameindex() != [(1, "lo")]:
+        sys.exit(42)
+sys.stdout.buffer.write(sys.stdin.buffer.read())
+""")
+            self.args[-1] = hashlib.sha256(self.cat.read_bytes()).hexdigest()
+            control = self.invoke(*self.args)
+            self.assertNotEqual(control.returncode, 0)
+            listener.accept()[0].close()
+            path = self.root / "result.json"
+            result = self.invoke(
+                *self.args, "--require-network-isolation", "--result-json", str(path)
+            )
+            if not Path("/usr/bin/bwrap").is_file():
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("network isolation requires", result.stderr)
+                self.skipTest("bubblewrap is unavailable")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = json.loads(path.read_text())
+            self.assertTrue(report["network_isolated"])
+            self.assertEqual(report["sandbox"], "bubblewrap")
+
+    @unittest.skipUnless(Path("/usr/bin/bwrap").is_file(), "bubblewrap is unavailable")
+    def test_timeout_kills_new_session_in_pid_namespace(self):
+        marker = f"detached-{self.root.name}"
+        self.cat.write_text(f"""#!/usr/bin/python3
+import os, time
+if os.fork() == 0:
+    os.setsid()
+    os.execl("/bin/sleep", "{marker}", "30")
+time.sleep(30)
+""")
+        self.args[-1] = hashlib.sha256(self.cat.read_bytes()).hexdigest()
+        with subprocess.Popen(
+            [
+                sys.executable,
+                "-I",
+                str(self.runner),
+                *self.args,
+                "--require-network-isolation",
+                "--timeout",
+                "3",
+            ],
+            stderr=subprocess.PIPE,
+        ) as child:
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                for path in Path("/proc").glob("[0-9]*/cmdline"):
+                    try:
+                        if path.read_bytes().split(b"\0")[0] == marker.encode():
+                            break
+                    except OSError:
+                        continue
+                else:
+                    time.sleep(0.05)
+                    continue
+                break
+            else:
+                self.fail("detached fixture did not start")
+            _, errors = child.communicate(timeout=6)
+            self.assertNotEqual(child.returncode, 0)
+            self.assertIn(b"timed out", errors)
+            for _ in range(50):
+                if not path.exists() or not path.read_bytes():
+                    break
+                time.sleep(0.02)
+            else:
+                self.fail("detached fixture survived timeout")
+
+    def test_timeout_kills_descendants_in_process_group(self):
+        pid_file = self.root / "child.pid"
+        self.cat.write_text(
+            f"#!/bin/sh\n(sleep 60) & echo $! > {pid_file}\nexec /bin/cat\n"
+        )
+        self.cat.chmod(0o700)
+        self.args[-1] = hashlib.sha256(self.cat.read_bytes()).hexdigest()
+        result = self.invoke(*(self.args + ["--timeout", "1"]))
+        self.assertNotEqual(result.returncode, 0)
+        child_pid = int(pid_file.read_text())
+        with self.assertRaises(ProcessLookupError):
+            os.kill(child_pid, 0)
 
     def test_failed_required_suite_fails_runner(self):
         self.cat.write_text("#!/bin/sh\nexit 1\n")
