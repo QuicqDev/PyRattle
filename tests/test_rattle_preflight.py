@@ -56,11 +56,25 @@ class PreflightTests(unittest.TestCase):
         self.assertEqual(self.screen(), [])
 
     def test_bootstrap_and_measurement_tools(self) -> None:
-        missing = ("find", "nproc", "/bin/bash", "/usr/bin/time")
+        missing = ("basenc", "find", "nproc", "/bin/bash", "/usr/bin/time")
         self.assertCountEqual(
             self.screen(missing=missing),
             [f"{tool} missing or unusable" for tool in missing],
         )
+
+    def test_small_build_mount_on_large_host(self) -> None:
+        build = self.root / "build"
+        build.mkdir()
+
+        def usage(path: Path) -> SimpleNamespace:
+            return SimpleNamespace(free=(6 if path == build else 100) * check.GIB)
+
+        with (
+            patch("shutil.disk_usage", side_effect=usage),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            blockers = check.screen(build, self.root, self.root)
+        self.assertIn("less than 10 GB free disk", blockers)
 
     def test_limiting_ancestor_and_namespace_root(self) -> None:
         (self.root / "parent/memory.max").write_text(str(31 * check.GIB))
