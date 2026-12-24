@@ -118,7 +118,7 @@ sys.exit(7)
         )
         for command, method, message in (
             ("build", "build", "Build failed"),
-            ("verify", "check", "failed"),
+            ("verify", "check", "indeterminate"),
             ("test", "test", "without producing a test report"),
         ):
             output = self.invoke(

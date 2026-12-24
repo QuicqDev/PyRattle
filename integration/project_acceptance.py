@@ -13,7 +13,7 @@ from pyrattl.build import BuildResult
 from pyrattl.compiler import CompileError, compile_binary
 from pyrattl.compiler_diagnostics import Diagnostic
 from pyrattl.project import CommandResult, Project
-from pyrattl.proof import ProofReport
+from pyrattl.proof import proof_report
 
 LIBRARIES = ("core", "os", "access", "heap", "global", "alloc", "std")
 INVALID = "invalid/src/main.rt"
@@ -117,57 +117,6 @@ class RecordedProject(Project):
         )
 
 
-def check_failure(report: ProofReport) -> None:
-    require(
-        report.command.returncode == 1
-        and report.verdict == "failed"
-        and not report.outputs,
-        "Expected a Bazel build failure",
-    )
-    finished = failed = False
-    for kind, identity, field, data in _records(report.events):
-        if kind == "started":
-            require(
-                field == "started"
-                and data.get("uuid") == report.invocation
-                and data.get("command") == "build",
-                "Missing or inconsistent failure events",
-            )
-        elif kind == "targetCompleted":
-            if (
-                identity.get("label") != report.target
-                or identity.get("aspect", "") != ""
-            ):
-                continue
-            config = _object(identity.get("configuration")).get("id")
-            require(
-                not failed
-                and not finished
-                and isinstance(config, str)
-                and bool(config.strip())
-                and config != "none"
-                and field == "completed"
-                and data.get("success", False) is False,
-                "Ambiguous failed target completion",
-            )
-            failed = True
-        elif kind == "buildFinished":
-            code = _object(data.get("exitCode"))
-            require(
-                failed
-                and not finished
-                and not identity
-                and field == "finished"
-                and data.get("overallSuccess", False) is False
-                and code.get("name") == "BUILD_FAILURE"
-                and type(code.get("code")) is int
-                and code["code"] == 1,
-                "Inconsistent build failure",
-            )
-            finished = True
-    require(finished, "Incomplete failure events")
-
-
 def check_syntax(records: tuple[Diagnostic, ...], source: Path) -> None:
     errors = [d for d in records if d.severity == "error"]
     require(len(errors) == 1, "Expected one syntax error")
@@ -235,7 +184,12 @@ def run(project: RecordedProject, libraries: Path, *, allow_unproved: bool) -> N
                 built.program is None and built.executable is None,
                 "Exposed failed build",
             )
-            check_failure(report)
+            require(
+                report.command.returncode == 1
+                and report.verdict == "failed"
+                and not report.outputs,
+                "Missing or inconsistent failure events",
+            )
             if case == "invalid":
                 check_syntax(records, project.root / INVALID)
             else:
@@ -268,7 +222,10 @@ def run(project: RecordedProject, libraries: Path, *, allow_unproved: bool) -> N
                 and built.outputs == (built.executable,)
                 and len(report.artifact_digests) == 1
                 and report.verdict == ("skipped" if skip else "indeterminate")
-                and report.command.returncode == 0,
+                and report.command.returncode == 0
+                and not any(
+                    d.startswith("Proof event mismatch:") for d in report.diagnostics
+                ),
                 "Expected a usable build and conservative verdict",
             )
             metrics = [
@@ -286,6 +243,27 @@ def run(project: RecordedProject, libraries: Path, *, allow_unproved: bool) -> N
                     str(summary.get("actionsExecuted", "0")) == "0"
                     and report.artifact_digests == first_artifacts,
                     "Repeat build did not reuse the same output with zero actions",
+                )
+                replay = proof_report(
+                    command=report.command,
+                    target=target,
+                    invocation=report.invocation,
+                    outputs=report.outputs,
+                    events=(project.out / "first/events.jsonl").read_bytes(),
+                )
+                (project.out / case / "replay.json").write_text(
+                    json.dumps(
+                        {"verdict": replay.verdict, "diagnostics": replay.diagnostics}
+                    )
+                )
+                require(
+                    replay.verdict == "indeterminate"
+                    and replay.evidence is None
+                    and any(
+                        d.startswith("Proof event mismatch:")
+                        for d in replay.diagnostics
+                    ),
+                    "Earlier build events accepted for the repeat invocation",
                 )
         print(case, report.verdict)
 

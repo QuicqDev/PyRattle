@@ -66,7 +66,7 @@ if command=="test":
     if mode == "cached-remote":
         details["executionInfo"] = {"cachedRemotely":True}
     if mode != "missing-attempt":
-        event("testResult",dict(target,run=1,attempt=1),"testResult",details)
+        event("testResult",dict(target,run=1,shard=1,attempt=1),"testResult",details)
     event("testSummary", target, "testSummary", {"overallStatus":"FAILED","totalRunCount":1})
 elif label in ("//invalid:invalid", "//proof:claim"):
     status = 1
@@ -156,6 +156,9 @@ class ProjectAcceptance(unittest.TestCase):
         self.assertIn(b"native failed", result.stdout)
         self.assertNotIn(b"verified", result.stdout)
         out = self.root / "ok"
+        replay = json.loads((out / "repeat/replay.json").read_bytes())
+        self.assertEqual(replay["verdict"], "indeterminate")
+        self.assertIn("Unexpected Bazel invocation", " ".join(replay["diagnostics"]))
         for case, status in (
             ("first", 0),
             ("repeat", 0),
