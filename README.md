@@ -18,15 +18,9 @@ text, bytes, or JSON response to the Python caller. This lets a Python
 application use Rattle components without native bindings or a bundled
 compiler.
 
-The integration has three parts.
-
-```text
-Rattle source --(Rattle compiler and Bazel)--> compiled executable
-                                                   ^
-                                                   | standard I/O
-                                            Python application
-                                               (PyRattle)
-```
+<p align="center">
+  <img src="https://raw.githubusercontent.com/QuicqDev/PyRattle/main/docs/assets/bridge.svg" width="600" alt="The Rattle compiler and Bazel build an executable. Python uses PyRattle to send stdin and read stdout and stderr.">
+</p>
 
 PyRattle passes arguments directly to the executable and starts a fresh process
 for each call. The executable and toolchain remain under your control.
