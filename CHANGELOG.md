@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.2 (unreleased)
+## 0.1.2 (release candidate)
 
 - Added a short [beginner path](docs/beginner.md) and a separate
   [maintainer documentation hub](docs/maintainer.md) for release, proof,
