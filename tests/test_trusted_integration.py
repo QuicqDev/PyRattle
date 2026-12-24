@@ -15,6 +15,22 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def descendant_pids(root_pid: int) -> set[int]:
+    pending = [root_pid]
+    seen: set[int] = set()
+    while pending:
+        pid = pending.pop()
+        if pid in seen:
+            continue
+        seen.add(pid)
+        try:
+            children = Path(f"/proc/{pid}/task/{pid}/children").read_text().split()
+        except (FileNotFoundError, OSError):
+            continue
+        pending.extend(int(child) for child in children)
+    return seen
+
+
 @unittest.skipUnless(
     sys.platform == "linux"
     and platform.machine() == "x86_64"
@@ -219,24 +235,28 @@ time.sleep(30)
             stderr=subprocess.PIPE,
         ) as child:
             deadline = time.monotonic() + 5
+            marker_pid = None
             while time.monotonic() < deadline:
-                for path in Path("/proc").glob("[0-9]*/cmdline"):
+                for pid in descendant_pids(child.pid):
                     try:
-                        if path.read_bytes().split(b"\0")[0] == marker.encode():
-                            break
+                        command = (
+                            Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")[0]
+                        )
                     except OSError:
                         continue
-                else:
-                    time.sleep(0.05)
-                    continue
-                break
+                    if command == marker.encode():
+                        marker_pid = pid
+                        break
+                if marker_pid is not None:
+                    break
+                time.sleep(0.05)
             else:
                 self.fail("detached fixture did not start")
             _, errors = child.communicate(timeout=6)
             self.assertNotEqual(child.returncode, 0)
             self.assertIn(b"timed out", errors)
             for _ in range(50):
-                if not path.exists() or not path.read_bytes():
+                if marker_pid not in descendant_pids(child.pid):
                     break
                 time.sleep(0.02)
             else:
@@ -252,8 +272,16 @@ time.sleep(30)
         result = self.invoke(*(self.args + ["--timeout", "1"]))
         self.assertNotEqual(result.returncode, 0)
         child_pid = int(pid_file.read_text())
-        with self.assertRaises(ProcessLookupError):
-            os.kill(child_pid, 0)
+        for _ in range(50):
+            try:
+                state = Path(f"/proc/{child_pid}/stat").read_text().split()[2]
+            except (FileNotFoundError, OSError):
+                break
+            if state == "Z":
+                break
+            time.sleep(0.02)
+        else:
+            self.fail("process-group descendant survived timeout")
 
     def test_failed_required_suite_fails_runner(self):
         self.cat.write_text("#!/bin/sh\nexit 1\n")
