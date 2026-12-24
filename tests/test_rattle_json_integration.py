@@ -66,6 +66,11 @@ class RattleJsonIntegrationTests(unittest.TestCase):
                 self.fail(f"{exc}: {exc.command.stderr.decode(errors='replace')}")
 
             payload = {"items": ["雪", None, True, 7], "message": "one\ntwo"}
+            raw = b"raw-bytes\x00\xff\n"
+            bytes_result = pyrattl.run_bytes(result.output, input=raw, timeout=5)
+            self.assertEqual(bytes_result.returncode, 0)
+            self.assertEqual(bytes_result.stderr, b"")
+            self.assertEqual(bytes_result.stdout, raw)
             reply = pyrattl.run_json(result.output, payload, timeout=5, stderr_limit=0)
             # Python equality alone would accept 1 in place of true.
             self.assertEqual(
