@@ -10,6 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CAT = ROOT / "integration/run.py"
 COUNT = ROOT / "examples/word_count/count.py"
+JSON_ECHO = ROOT / "examples/json_echo/main.py"
 
 
 def invoke(script: Path, *args: str | Path) -> subprocess.CompletedProcess[bytes]:
@@ -71,3 +72,25 @@ class FixtureTests(unittest.TestCase):
                 result = invoke(COUNT, fixture, "a b c")
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(result.stdout, b"")
+
+    @unittest.skipUnless(os.name == "posix", "stand-ins use executable scripts")
+    def test_json_echo_caller(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = Path(directory) / "fake json echo"
+            fixture.write_text(
+                "#!/usr/bin/env python3\n"
+                "import json, sys\n"
+                "print(json.dumps(json.load(sys.stdin), ensure_ascii=False))\n"
+            )
+            fixture.chmod(0o700)
+            result = invoke(JSON_ECHO, fixture)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(
+                result.stdout,
+                b'{"message": "Hello from PyRattle", "values": [1, 2, 3]}\n',
+            )
+            self.assertEqual(result.stderr, b"")
+
+            fixture.write_text("#!/bin/sh\necho warning >&2\n")
+            result = invoke(JSON_ECHO, fixture)
+            self.assertNotEqual(result.returncode, 0)
