@@ -16,8 +16,8 @@ do not extend the supported Python or platform range.
 | --- | --- | --- | --- | --- |
 | Python bridge and offline tests of project wrappers | CPython 3.10, 3.11, 3.12, 3.13, 3.14, 3.15 | Ubuntu 24.04 x86-64 | None required | [All six CI jobs passed][run] using Python children, source fixtures and [simulated tool output](project-regressions.md). |
 | Source inspection only | CPython 3.10.20, 3.11.15, 3.12.13, 3.13.5 | Amazon Linux 2023 x86-64 | [Pinned source][pin] | Local wheel check on [kept_contracts][sample] returned five clauses on each interpreter. |
-| Native text, JSON and binary I/O | Python 3.10+ | Linux x86-64-v3 | [Pinned source][pin] | Target for [trusted cat](trusted-integration.md) and [zlib](zlib.md) runs. Live acceptance pending. |
-| Compiler, Bazel projects and proof evidence | Python 3.10+ | Linux x86-64-v3 | [Pinned source][pin], Bazel [9.3.1][bazel] | Source review and offline tests. Live bootstrap and end-to-end validation pending. |
+| Native text, JSON and binary I/O (unproven) | Python 3.10+ | Linux x86-64-v3 | [Pinned source][pin] | Target for [trusted cat](trusted-integration.md) and [zlib](zlib.md) runs. Live acceptance pending. |
+| Compiler, Bazel projects and proof evidence (unproven) | Python 3.10+ | Linux x86-64-v3 | [Pinned source][pin], Bazel [9.3.1][bazel] | The [first bootstrap](live-validation.md) ran out of storage in Stage 1. Compiler and fixture validation remain pending. |
 | Other interpreters, newer Python, other platforms or upstream revisions | Python 3.10+ | Includes macOS, Windows, WSL and ARM hosts | Any | Outside this CI matrix. No native compatibility claim. |
 
 [Package metadata](../pyproject.toml) excludes Python below 3.10. The
@@ -44,8 +44,9 @@ Keep the revision and binary digest from the trusted build.
 ## Choosing a public API
 
 [PyPI 0.0.1](installation.md) provides `from pyrattl import run, run_json`.
-Install the published 0.1.0 release for the additional APIs and options
-below. Check the installed package with
+The inventory below covers [PyPI 0.1.2](https://pypi.org/project/pyrattl/0.1.2/).
+Install it with `python -m pip install pyrattl==0.1.2` in a fresh environment.
+Check the installed package with
 `python -I scripts/check_install.py --checkout` from the repository root.
 
 | Import from | Public entry points | What to rely on |
@@ -60,21 +61,60 @@ below. Check the installed package with
 | `pyrattl.compiler` | `compile_binary` | [Standalone compilation](compiler.md) skips proofs and requires `allow_unproved=True`. |
 | `pyrattl.contracts`, `pyrattl.compiler_diagnostics`, `pyrattl.diagnostics` | `inspect_contracts`, `parse_diagnostics`, `explain_signal` | [Source clauses](contracts.md), [compiler messages](compiler_diagnostics.md) and [signal hints](diagnostics.md) aid inspection. None certifies a binary. |
 
-For [asynchronous calls](async.md), import `run`, `run_bytes` and `run_json`
-from `pyrattl.asyncio_bridge`. See the [API reference](api/README.md) for
-result types, incremental comparisons and the [project CLI](cli.md).
+## Installed API inventory (2026-12-24)
 
-Underscore-prefixed modules are implementation details. The [public API tests](../tests/test_public_api.py)
-check the package exports and exercise them across a process boundary.
+On CPython 3.13.2, the published 0.1.2 wheel and a wheel built from
+[4874e8c](https://github.com/QuicqDev/PyRattle/commit/4874e8c2de32c7a9eccbe77523e31785430af3e3)
+had matching [reference](api/README.md) names and signatures and matching
+CLI help. The reference lists 42 module-level entries across 15 modules,
+counting each import path separately. It follows `__all__` where present
+and otherwise lists public definitions from that module. Underscore-prefixed
+modules are implementation details. All explicit `from pyrattl… import …`
+names checked in the README and Markdown guide examples resolved.
+
+The six package exports are `run`, `run_bytes`, `run_json`, `Program`,
+`Project` and `OutputLimitExceeded`. Import the three [async](async.md)
+functions with the same names from `pyrattl.asyncio_bridge`. The [public API tests](../tests/test_public_api.py)
+exercise the bridge across a process boundary.
+
+| Module under `pyrattl` | Types to use when handling results |
+| --- | --- |
+| `project` | `Project.invoke` returns `CommandResult` |
+| `build`, `testing` | `BuildResult` and `TestResult`, respectively |
+| `incremental` | `IncrementalResult` for one check, `TrialComparison` from `IncrementalTrials.compare` |
+| `compiler` | `CompileResult` on success, `CompileError` for failures after the command completes |
+| `compiler_diagnostics` | A tuple of `Diagnostic` records |
+| `contracts` | `ContractReport` and its `ContractClause` entries |
+| `proof` | `ProofReport` for the verdict, `BinaryOutputs`, `Build` and `ProofProvenance` for supporting evidence |
+| `toolchain` | `Toolchain` with individual `Tool` records |
+
+Call an adapter as `adapter(value)`. Its `__call__` takes one positional-only
+argument. See [compatibility](compatibility.md#call-signatures-and-errors)
+for keyword defaults, exceptions and annotation limits.
+
+### CLI inventory
+
+The [CLI](cli.md) exposes `pyrattl.cli.main(argv=None)` and
+`pyrattl.cli.init(destination)`. Both `pyrattl` and `python -m pyrattl`
+accept `--version` at the top level and `-h` or `--help` at every level.
+
+| Command | Arguments |
+| --- | --- |
+| `doctor` | Optional `--rattle FILE`, `--antt FILE`, `--bazel FILE`. Add `--probe-versions` only with an explicit AnTT or Bazel path. |
+| `init` | `destination` |
+| `build`, `verify`, `test` | Required `target` and `--bazel FILE`. Optional `--root ROOT` and `--timeout SECONDS` (positive, default 300). |
+
+CLI `verify` maps to `Project.check` and `pyrattl.verify.verify`.
+Doctor displays `unverified` and `incompatible` for the Python tool
+statuses `unknown` and `unsupported`. When calling `main` in Python,
+argument parsing can raise `SystemExit` for help, version or usage errors.
 
 ## Feedback behind the review
 
-In a sample of 50 [open and closed issues][issues] reviewed on 2026-12-23,
-the maintainer filed every issue and none had comments. The only public
-discussion we found was the
-[welcome post][welcome], with no replies. We found no direct PyRattle
-user reports in either channel. [API review #32][review] still needs
-direct feedback from human users.
+On 2026-12-24 we found no direct human user feedback in the 69
+[open and closed issues][issues] or their comments. The maintainer filed
+all 69 issues. The only discussion was the [welcome post][welcome],
+with no replies. [API review #32][review] still needs direct user feedback.
 
 In a separate AI first-use evaluation on 2026-12-23, Claude Opus ran the
 text and JSON quickstart with stand-ins and flagged unclear CLI failures

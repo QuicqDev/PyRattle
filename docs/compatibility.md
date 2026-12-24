@@ -50,6 +50,39 @@ you need it resolved after each working directory change. To roll back,
 restore the original imports and calls and switch back to the PyPI
 environment. Importing either addition on 0.0.1 from PyPI fails.
 
+## Call signatures and errors
+
+For the [0.1.2 inventory](support.md), use the [API reference](api/README.md)
+for exact signatures. For standalone calls, pass `executable, *args` to
+`run` or `run_bytes` and `executable, payload, *args` to `run_json`.
+The async functions use the same argument order. The `Program` methods
+omit `executable` and append arguments to those saved at construction.
+
+- All three accept keyword-only `timeout`, `stdout_limit`, `stderr_limit`,
+  `cwd` and `env`. Each defaults to `None`. On a method, `None` inherits
+  the configured timeout or capture limit. Supply `cwd` and `env` per call.
+- Only text and bytes calls take `input=None` and `check=True`. They return
+  `subprocess.CompletedProcess` with text or byte streams respectively.
+  JSON always checks the exit status and returns `Any`. Validate the reply.
+- [Bridge failures](errors.md) include launch errors (`OSError`), checked
+  nonzero exits (`subprocess.CalledProcessError`), `subprocess.TimeoutExpired`,
+  invalid UTF-8 (`UnicodeDecodeError`) and malformed JSON (`json.JSONDecodeError`).
+  `OutputLimitExceeded` derives from `subprocess.SubprocessError` and applies
+  even with `check=False`.
+- [Project.invoke](project.md) returns a command record even on nonzero
+  exit. Call `check_returncode()` to raise `subprocess.CalledProcessError`.
+  [Direct compilation](compiler.md) can raise `pyrattl.compiler.CompileError`
+  (a `RuntimeError`) with the completed command. Validation and launch
+  errors can occur before a command record exists.
+
+The [inline types](typing.md) support static checking. A `float` annotation
+cannot express the timeout restrictions above. On CPython 3.13.2 with
+0.1.2, `typing.get_type_hints` without extra namespaces raises `NameError`
+on `Project.build`, `Project.test`, `Project.check` and
+`Project.check_incremental` because some names are imported only during
+type checking. Use `inspect.signature` to display these signatures without
+resolving the annotations.
+
 ## Release and support policy
 
 The maintainer adopted this [compatibility policy](https://github.com/QuicqDev/PyRattle/issues/33)
@@ -112,8 +145,9 @@ compatibility separately on every toolchain upgrade.
 
 From the repository root, install the exact candidate wheel in a new
 environment. Set `WHEEL` to its absolute path. Run on Linux with `/bin/cat`
-and an executable temporary directory. Prepare `.venv-release` with the
-[previous final](installation.md) first.
+and an executable temporary directory. Install the previous final in `.venv-release` first. For a candidate
+following 0.1.2, use `.venv-release/bin/python -m pip install pyrattl==0.1.2`
+after creating that environment.
 
 ```sh
 python -m venv .venv-rc
