@@ -148,12 +148,17 @@ of a Rattle build does not cover the Python caller or the data exchange.
 
 ## Guides
 
+- [Beginner path](https://github.com/QuicqDev/PyRattle/blob/main/docs/beginner.md)
+  for the shortest Python-only introduction.
+
 - [Build the starter project](https://github.com/QuicqDev/PyRattle/blob/main/templates/starter/README.md) with a Python stand-in or try the optional Rattle target.
 - [Generate a searchable offline API reference](https://github.com/QuicqDev/PyRattle/blob/main/docs/api/README.md) for a specific source commit.
 - [Count words in Rattle](https://github.com/QuicqDev/PyRattle/tree/main/examples/word_count) walks through a Python caller and a Rattle target. Compiler validation is pending.
 - [Build from an external Bazel project](https://github.com/QuicqDev/PyRattle/blob/main/docs/external-project.md) covers the handoff to Python.
 - [Run integration tests](https://github.com/QuicqDev/PyRattle/blob/main/docs/integration.md) with your own compiled `cat` fixture.
 - [Check Python types](https://github.com/QuicqDev/PyRattle/blob/main/docs/typing.md) using a wheel built from the current checkout.
+- [Maintainer documentation](https://github.com/QuicqDev/PyRattle/blob/main/docs/maintainer.md)
+  collects proof, artifact, recovery and release controls.
 
 [Changelog](https://github.com/QuicqDev/PyRattle/blob/main/CHANGELOG.md)
 · [Contributing](https://github.com/QuicqDev/PyRattle/blob/main/CONTRIBUTING.md)
