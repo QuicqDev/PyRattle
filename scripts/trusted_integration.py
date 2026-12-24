@@ -144,7 +144,7 @@ def run(work: Path, args: argparse.Namespace, report: dict) -> int:
     isolated = args.require_network_isolation
     if isolated and not Path("/usr/bin/bwrap").is_file():
         raise ValueError("network isolation requires /usr/bin/bwrap")
-    revision = args.trusted_revision
+    revision = args.revision
     if git(env, "rev-parse", "HEAD").strip() != revision.encode():
         raise ValueError("HEAD differs from the trusted revision")
     if (
@@ -215,7 +215,7 @@ def run(work: Path, args: argparse.Namespace, report: dict) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("--trusted-revision", required=True)
+    parser.add_argument("--trusted-revision", dest="revision", required=True)
     parser.add_argument("--cat", required=True, type=Path)
     parser.add_argument("--cat-sha256", required=True)
     parser.add_argument("--result-json", type=Path)
@@ -227,7 +227,7 @@ def main() -> int:
     args = parser.parse_args()
     if sys.platform != "linux" or platform.machine() != "x86_64":
         parser.error("requires x86-64 Linux")
-    if not re.fullmatch("[0-9a-f]{40}", args.trusted_revision):
+    if not re.fullmatch("[0-9a-f]{40}", args.revision):
         parser.error("expected a full lowercase commit SHA")
     if not re.fullmatch("[0-9a-f]{64}", args.cat_sha256):
         parser.error("expected a full lowercase SHA-256")
@@ -240,7 +240,7 @@ def main() -> int:
     if min(args.cpu_seconds, args.memory_mib, args.file_mib, args.timeout) <= 0:
         parser.error("resource limits must be positive")
     report = {
-        "trusted_revision": args.trusted_revision,
+        "trusted_revision": args.revision,
         "fixture_sha256": args.cat_sha256,
         "sandbox": "bubblewrap" if args.require_network_isolation else "none",
         "network_isolated": False,

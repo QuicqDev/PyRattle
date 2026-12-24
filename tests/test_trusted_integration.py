@@ -164,6 +164,7 @@ exec /bin/cat
         result = self.invoke(*(self.args + ["--result-json", str(result_path)]))
         self.assertEqual(result.returncode, 0, result.stderr)
         report = json.loads(result_path.read_text())
+        self.assertEqual(report["trusted_revision"], self.git("rev-parse", "HEAD"))
         self.assertEqual(
             report["stages"],
             {"build": "not_run", "input_verification": "passed", "execution": "passed"},
