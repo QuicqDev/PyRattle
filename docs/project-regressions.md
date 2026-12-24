@@ -69,9 +69,8 @@ It never launches the published binaries.
 ```sh
 set -eu
 upstream=/absolute/path/to/anthropics-rattle
-test "$(git -C "$upstream" rev-parse HEAD)" = 3237c1496bb7566637d2bacf51c67d8c984d4e56
-manifest="$PWD/tools/external-project.sha256"
-(cd "$upstream/rattle" && sha256sum --check --strict "$manifest")
+python -I tools/check_external_project.py "$upstream" \
+    --manifest "$PWD/tools/external-project.sha256"
 python -I integration/project_acceptance.py \
     --bazel /absolute/path/to/native/bazel --rattle-root "$upstream/rattle" \
     --libraries "$upstream/rattle/bazel-bin/library" \

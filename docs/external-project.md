@@ -20,14 +20,8 @@ or running upstream code. It requires Git and GNU sha256sum.
 
 ```sh
 upstream=/absolute/path/to/anthropics-rattle
-manifest="$PWD/tools/external-project.sha256"
-(
-    set -eu
-    cd "$upstream"
-    test "$(git rev-parse HEAD)" = 3237c1496bb7566637d2bacf51c67d8c984d4e56
-    cd rattle
-    sha256sum --check --strict "$manifest"
-)
+python -I tools/check_external_project.py "$upstream" \
+    --manifest "$PWD/tools/external-project.sha256"
 ```
 
 Expect exit status zero and 11 `OK` lines. A different revision stops the
