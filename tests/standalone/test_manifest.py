@@ -55,6 +55,18 @@ class ManifestTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             PayloadV1.from_json(json.dumps(record))
 
+    def test_deep_json_is_invalid(self):
+        depth = 10_000
+        with self.assertRaises(ValueError):
+            PayloadV1.from_json('{"files":' + "[" * depth + "]" * depth + "}")
+
+    def test_linux_path_identity(self):
+        paths = ["data/Café", "data/café", "data/cafe\u0301"]
+        self.record["files"] = [dict(self.record["files"][0], path=p) for p in paths]
+        payload = PayloadV1.from_json(json.dumps(self.record))
+        again = PayloadV1.from_json(payload.canonical_json())
+        self.assertEqual([entry.path for entry in again.files], paths)
+
     def test_canonical_round_trip(self):
         payload = PayloadV1.from_json(json.dumps(self.record, indent=2))
         wire = payload.canonical_json()

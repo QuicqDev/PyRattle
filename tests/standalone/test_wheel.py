@@ -2,6 +2,7 @@ import base64
 import csv
 import hashlib
 import io
+import os
 import platform
 import stat
 import subprocess
@@ -83,6 +84,22 @@ def test_invalid_tree_discards_partial(tmp_path: Path, bad: str):
     else:
         conflict.write_text("conflict")
     with pytest.raises(ValueError, match="Unsupported wheel member"):
+        write(spec, tree, 0)
+    assert not list(spec.output_dir.iterdir())
+
+
+def test_unreadable_subdirectory_discards_partial(tmp_path: Path, monkeypatch):
+    spec, tree = _fixture(tmp_path)
+    blocked = tree / "demo/bin"
+    scandir = os.scandir
+
+    def deny_scan(path):
+        if not isinstance(path, int) and Path(path) == blocked:
+            raise PermissionError("unreadable fixture directory")
+        return scandir(path)
+
+    monkeypatch.setattr(os, "scandir", deny_scan)
+    with pytest.raises(PermissionError, match="unreadable fixture directory"):
         write(spec, tree, 0)
     assert not list(spec.output_dir.iterdir())
 
