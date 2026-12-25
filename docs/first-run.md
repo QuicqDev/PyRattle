@@ -1,8 +1,9 @@
-# Send Unicode text and JSON with PyRattle
+# Exercise the text, bytes and JSON transports
 
 Use Python 3.10 or newer to send a message to a child process and read its
 reply. A second copy of Python will stand in for a compiled Rattle program.
-You can try both calls without a repository checkout, Rattle, or Bazel.
+You can try all three transport calls without a repository checkout, Rattle,
+or Bazel.
 
 ## Install the PyPI release
 
@@ -29,21 +30,60 @@ name `first_run.py` with no extra `.txt` extension and keep the default
 UTF-8 encoding. Return to the same Terminal window after saving.
 
 ```python
+from pathlib import Path
 import sys
 
-from pyrattl import run, run_json
+from pyrattl import Program
 
-echo = ("-X", "utf8", "-c", "import sys; sys.stdout.write(sys.stdin.read())")
+python = str(Path(sys.executable).resolve())
+echo_text = (
+    "-I", "-X", "utf8", "-c",
+    "import sys; print(sys.argv[1], file=sys.stderr); "
+    "sys.stdout.write(sys.stdin.read())",
+    "text-argv",
+)
 
 message = "Hello, 雪!\n"
-result = run(sys.executable, *echo, input=message, timeout=5)
+text = Program(python, *echo_text, timeout=5)
+result = text.run(input=message, check=False)
+assert result.args == [python, *echo_text]
+assert result.returncode == 0
 assert result.stdout == message
+assert result.stderr == "text-argv\n"
+assert text.run(input="").stdout == ""
 print(result.stdout, end="")
 
-request = {"city": "Montréal", "temperatures": [-3, 0, None]}
-reply = run_json(sys.executable, request, *echo, timeout=5)
-assert reply == request
-print(reply["city"], reply["temperatures"])
+raw = b"zero\x00invalid-utf8-\xff\r\n"
+echo_bytes = (
+    "-I", "-c",
+    "import sys; sys.stderr.buffer.write(b'bytes-stderr'); "
+    "sys.stdout.buffer.write(sys.stdin.buffer.read())",
+    "bytes-argv",
+)
+binary = Program(python, *echo_bytes, timeout=5)
+result = binary.run_bytes(input=raw, check=False)
+assert result.args == [python, *echo_bytes]
+assert result.returncode == 0
+assert result.stdout == raw
+assert result.stderr == b"bytes-stderr"
+
+assert binary.run_bytes(input=b"").stdout == b""
+
+request = {"city": "Montréal", "values": [-3, 0, False, None]}
+json_argv = ("-I", "-X", "utf8", "-c", (
+    "import json, sys; request = json.load(sys.stdin); "
+    "print(json.dumps({'request': request, 'argv': sys.argv[1:]}))"
+), "json-argv")
+reply = Program(python, *json_argv, timeout=5).run_json(request)
+assert isinstance(reply, dict)
+assert isinstance(reply["request"], dict)
+assert isinstance(reply["request"]["city"], str)
+values = reply["request"]["values"]
+assert isinstance(values, list)
+assert [type(value) for value in values] == [int, int, bool, type(None)]
+assert isinstance(reply["argv"], list)
+assert reply == {"request": request, "argv": ["json-argv"]}
+print(reply["request"]["city"], reply["argv"])
 ```
 
 Run the file with the interpreter that installed PyRattle.
@@ -56,24 +96,27 @@ Expected output
 
 ```text
 Hello, 雪!
-Montréal [-3, 0, None]
+Montréal ['json-argv']
 ```
 
-Each call starts a fresh process. `sys.executable` points to your Python
-interpreter, and `*echo` tells it to copy standard input to standard output
-in UTF-8. The first assertion checks the entire text, including the newline.
+Each call starts a fresh process. `Path(sys.executable).resolve()` gives an
+explicit executable path, and each argument is a separate argv item. The
+`run` and `run_bytes` calls use `check=False` so their `returncode`, `stdout`
+and `stderr` can be inspected directly. Text output is decoded as UTF-8 and
+normalizes line endings. Bytes output preserves NUL, invalid UTF-8 and CRLF.
 
 `run_json` sends one [JSON line](json.md) and decodes the reply for you.
-The second assertion checks the whole dictionary, including the value that
-travels as JSON `null` and comes back as Python `None`.
+Python considers zero equal to false, so the example checks the exact types
+before comparing values. The final assertion checks both the JSON value and the explicit child argv.
+JSON calls always check the child status and return the decoded value rather
+than a `CompletedProcess`.
 
-## Clean up
-
-Close the editor and Terminal when you finish. To remove the exercise,
-open its folder in Files and press **Ctrl+H** to show hidden files.
-Check that it contains only `first_run.py` and the `.venv` folder you
-created. If so, return to Home and move the exercise folder to Trash.
-If you see anything unfamiliar, leave the folder in place.
+This exercise is a **transport reference check**. It shows that the installed
+PyRattle wheel can launch a trusted child and carry text, bytes and JSON over
+standard streams. The Python child only echoes text and bytes and wraps the
+JSON request. It performs no Rattle computation. A passing transport check
+does not compile a Rattle program, run Rattle tests, or establish a proof
+verdict for an executable.
 
 ## Troubleshooting
 
@@ -90,10 +133,41 @@ If you see anything unfamiliar, leave the folder in place.
 
 ## Move to a Rattle program
 
-The **PyPI 0.1.3** release provides the bridge calls, `Program`, `Project` and the CLI. If you have a trusted compiled program that echoes input, replace `sys.executable` in both calls with its absolute path and remove `*echo`. The program runs with your permissions. The same `.venv` installation is ready for the other APIs.
+Try this separate example before cleanup. Replace the contents of
+`first_run.py` and run it again with `.venv/bin/python -X utf8 first_run.py`.
+Ubuntu’s `/bin/cat` echoes input unchanged. Expect empty stderr and the
+original JSON object without the Python child’s `request` and `argv` wrapper.
+
+```python
+from pyrattl import Program
+
+echo = Program("/bin/cat", timeout=5)
+text = echo.run(input="雪\n")
+assert (text.returncode, text.stdout, text.stderr) == (0, "雪\n", "")
+raw = b"\x00\xff\r\n"
+binary = echo.run_bytes(input=raw)
+assert (binary.returncode, binary.stdout, binary.stderr) == (0, raw, b"")
+message = {"city": "Montréal"}
+assert echo.run_json(message) == message
+print("Echo passed")
+```
+
+Expect `Echo passed`. For a trusted compiled echo program, replace
+`/bin/cat` with its absolute path and pass any required arguments after
+the path in `Program`. It runs with your permissions. For a program that
+computes a result, change the expected output and stderr to match its
+contract. Use `run_json` only for a one-line JSON protocol.
 
 - [Build a native executable](build.md) from a trusted Bazel target.
 - [Understand proof limitations](proof.md). A successful build alone
   leaves the proof verdict indeterminate.
 - [Wrap a JSON program in a typed adapter](adapter.md) using a Python reference program.
 - [Run project workflows](project.md) to build, test and check targets in a workspace.
+
+## Clean up
+
+Close the editor and Terminal when you finish. To remove the exercise,
+open its folder in Files and press **Ctrl+H** to show hidden files.
+Check that it contains only `first_run.py` and the `.venv` folder you
+created. If so, return to Home and move the exercise folder to Trash.
+If you see anything unfamiliar, leave the folder in place.

@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import NoReturn
 
 from .project import Project, validate_target
+from .signatures import ManifestError, load_manifest
 from .toolchain import _BAZEL_PIN, discover
 
 _FILES = (
@@ -102,6 +103,18 @@ def _parser() -> argparse.ArgumentParser:
     )
     starter.add_argument(
         "destination", type=Path, help="new directory under an existing parent"
+    )
+    manifest = commands.add_parser(
+        "manifest",
+        aliases=["validate-manifest"],
+        allow_abbrev=False,
+        help="validate a versioned signature manifest",
+    )
+    manifest.add_argument("path", type=Path, help="JSON signature manifest")
+    manifest.add_argument(
+        "--allow-unknown",
+        action="store_true",
+        help="permit forward-compatible unknown manifest and signature fields",
     )
     for name, summary in (
         ("build", "build and locate a Rattle binary"),
@@ -337,6 +350,17 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return 0
             print(reason, file=sys.stderr)
             return 1
+        if args.command in {"manifest", "validate-manifest"}:
+            try:
+                loaded = load_manifest(args.path, strict=not args.allow_unknown)
+            except ManifestError as exc:
+                print(f"Manifest rejected. {exc}", file=sys.stderr)
+                return 2
+            print(
+                f"Manifest valid. Version {loaded.version}; "
+                f"{len(loaded.signatures)} signature(s)."
+            )
+            return 0
         try:
             validate_target(args.target)
         except ValueError:

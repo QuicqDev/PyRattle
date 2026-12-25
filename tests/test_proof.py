@@ -209,3 +209,132 @@ class ProofTests(unittest.TestCase):
         for target, invocation in (("//...", "one"), (TARGET, " ")):
             with self.assertRaises(ValueError):
                 proof_report(command=self.command, target=target, invocation=invocation)
+
+
+class CorroboratedProofTests(unittest.TestCase):
+    def setUp(self) -> None:
+        from pyrattl._actions import ActionRecord, PlannedAction
+        from pyrattl._execution_index import Execution, ExecutionIndex
+
+        root = TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        self.root = Path(root.name)
+        self.app = self.root / "app"
+        self.data = b"checked"
+        self.app.write_bytes(self.data)
+        self.target = "//pkg:app"
+        self.invocation = "build"
+        self.source = "bin/pkg/app.verdict"
+        self.app_name = "bin/pkg/app"
+        digest = sha256(self.data).hexdigest()
+        self.check = PlannedAction(
+            "check", "RattleVerdict", self.target, "opt", ("main.rt",), (self.source,)
+        )
+        self.copy = PlannedAction(
+            "copy",
+            "RattlePublish",
+            self.target,
+            "opt",
+            (self.source,),
+            (self.app_name,),
+        )
+        self.action = ActionRecord(
+            workspace="repo@revision",
+            invocation=self.invocation,
+            target=self.target,
+            configuration={"id": "opt", "digest": "c" * 64},
+            inputs={"files": ["main.rt"], "digest": "d" * 64, "dependencies": {}},
+            producer={
+                "action_key": "check",
+                "mnemonic": "RattleVerdict",
+                "output": self.source,
+                "sha256": digest,
+                "revision": "rev",
+                "toolchain": "rattle",
+                "rule_version": "v1",
+            },
+            validation={
+                "execution_id": "one",
+                "command": "rattle verdict",
+                "flags": [],
+                "required_checks": ["proof"],
+                "passed_checks": ["proof"],
+                "dependencies_complete": True,
+                "checked_dependencies": {},
+            },
+            publication={
+                "action_key": "copy",
+                "input": self.source,
+                "input_sha256": digest,
+                "executable": self.app_name,
+                "outputs": [self.app_name],
+                "lengths": {self.app_name: len(self.data)},
+                "output_group": "default",
+                "result": "succeeded",
+            },
+            sha256={self.app_name: digest},
+            scope={"guarantee": "main-mir"},
+        )
+        done = replace(
+            self.action,
+            validation={
+                **self.action.validation,
+                "events": "complete",
+                "result": "proved",
+            },
+        )
+        self.index = ExecutionIndex(
+            trusted_records=[Execution(done, 0, False)], complete=True
+        )
+        self.chain = __import__(
+            "pyrattl.proof", fromlist=["ProofCorroboration"]
+        ).ProofCorroboration(
+            action=self.action,
+            actions=(self.check, self.copy),
+            execution_index=self.index,
+            workspace="repo@revision",
+            installed={self.app_name: self.app},
+            reviewed=True,
+        )
+
+    def report(self, chain=None):
+        return proof_report(
+            command=CommandResult(
+                ("bazel", "build", self.target), self.root, 0, b"", b""
+            ),
+            target=self.target,
+            invocation=self.invocation,
+            outputs=(self.app,),
+            actual_mode="proved",
+            corroboration=self.chain if chain is None else chain,
+        )
+
+    def test_complete_reviewed_chain_is_verified(self) -> None:
+        report = self.report()
+        self.assertEqual(report.verdict, "verified")
+        self.assertTrue(report.corroborated)
+        self.assertEqual(report.scope, "main-mir")
+        self.assertIn("independently corroborated", " ".join(report.diagnostics))
+
+    def test_unreviewed_or_forged_chain_stays_indeterminate(self) -> None:
+        for chain in (
+            replace(self.chain, reviewed=False),
+            replace(self.chain, installed={self.app_name: self.root / "other"}),
+            replace(
+                self.chain,
+                action=replace(
+                    self.action,
+                    producer={
+                        **self.action.producer,
+                        "output": self.app_name + ".unproved",
+                    },
+                ),
+            ),
+        ):
+            with self.subTest(chain=chain):
+                report = self.report(chain)
+                self.assertEqual(report.verdict, "indeterminate")
+                self.assertFalse(report.corroborated)
+                self.assertIn(
+                    "Independent proof chain unavailable", " ".join(report.diagnostics)
+                )

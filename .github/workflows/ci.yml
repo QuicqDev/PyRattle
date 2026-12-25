@@ -53,3 +53,9 @@ jobs:
           /usr/bin/bwrap --unshare-all --new-session --cap-drop ALL --ro-bind /usr /usr --ro-bind /lib /lib --ro-bind /lib64 /lib64 /usr/bin/true
       - name: Test installed wheel
         run: '"$RUNNER_TEMP/test/bin/python" -I -m unittest discover -s tests -v'
+      - name: Test standalone fixtures with the installed bridge
+        if: matrix.python-version == '3.13'
+        run: |
+          python -m pip install --only-binary=:all: --require-hashes -r .github/standalone-requirements.txt
+          python -m pip install --no-index --no-deps "$RUNNER_TEMP/dist/"*.whl
+          python -m pytest -q --import-mode=importlib tests/standalone tests/test_template.py::TemplateTests::test_installed_starter_matches_sources

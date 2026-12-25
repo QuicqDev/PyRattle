@@ -1,7 +1,15 @@
 """Request a target's default proof checks through Bazel."""
 
 from .project import Project
-from .proof import Mode, ProofProvenance, ProofReport, _validate_modes, proof_report
+from .proof import (
+    CorroborationSource,
+    Mode,
+    ProofCorroboration,
+    ProofProvenance,
+    ProofReport,
+    _validate_modes,
+    proof_report,
+)
 
 
 def verify(
@@ -9,6 +17,7 @@ def verify(
     target: str,
     *,
     provenance: ProofProvenance | None = None,
+    corroboration: CorroborationSource | None = None,
     requested_mode: Mode = "proved",
     allow_unproved: bool = False,
 ) -> ProofReport:
@@ -33,6 +42,18 @@ def verify(
             record = provenance.lookup(result.target, result.invocation)
         except OSError as error:
             diagnostics += (f"Proof metadata unavailable: {error}",)
+    chain: ProofCorroboration | None = None
+    if corroboration is not None and not result.command.returncode and not diagnostics:
+        if result.target != target or not result.events or result.executable is None:
+            diagnostics += ("Missing or inconsistent build identity for corroboration",)
+        elif requested_mode == actual_mode == "proved":
+            try:
+                if isinstance(corroboration, ProofCorroboration):
+                    chain = corroboration
+                else:
+                    chain = corroboration(result.target, result.invocation)
+            except (OSError, LookupError, ValueError) as error:
+                diagnostics += (f"Proof chain lookup unavailable: {error}",)
     return proof_report(
         command=result.command,
         target=result.target,
@@ -49,4 +70,5 @@ def verify(
         configuration_digest=provenance.configuration_digest if provenance else None,
         bin_root=provenance.bin_root if provenance else None,
         binary_outputs=record,
+        corroboration=chain,
     )

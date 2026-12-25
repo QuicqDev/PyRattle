@@ -93,12 +93,25 @@ and invocation. A fresh log line may be absent. Account for trusted
 that chain in the default outputs. An output index alone can bind the
 assumptions file but cannot establish proof success.
 
+## Verification acceptance criteria
+
+If proof is required, stop unless `report.verdict == "verified"`.
+Only an independently reviewed chain can support that verdict.
+Reject `failed`, `skipped` and `indeterminate`. Preserve the command, events
+and diagnostics. Even `report.freshness == "fresh"` applies only to the
+assumptions file.
+
+The [Action v1 source map and fixtures](action-record.md) describe what
+evidence a verifier needs. Require a trusted result for the same
+workspace, invocation, configured target, inputs and scope. Check all
+required validations, prechecked dependencies, cache origins and the
+publication chain against independent digests. Reject any gap or conflict.
+
 ## Interpret the verdict
 
 At [the pinned Rattle revision][rules], both
-proved and unproved binaries can be published successfully. PyRattle
-has no independently supported proof verdict to consume, so `verified` is
-reserved. Even an exit code of zero with `actual_mode="proved"` yields
+proved and unproved binaries can be published successfully. Without corroboration
+even an exit code of zero with `actual_mode="proved"` yields
 `indeterminate`. Preserve `report.command.stdout` and `report.command.stderr`
 for the original bytes. A `failed` verdict requires [Bazel exit 1][codes] and a
 complete event stream for the same build invocation with one failed
@@ -168,3 +181,32 @@ and an empty list both leave the absence of assumptions unproven.
 [publish]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/bazel/rules.bzl#L204-L214
 [hosted]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/compiler/cli/rattle/src/hosted.rt#L23-L44
 [checked]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/bazel/checked.bzl#L4-L8
+
+## Corroborate a positive result
+
+For a completed invocation, pass a reviewed `ProofCorroboration` record to
+`proof_report`. For a new build, pass `corroboration=lookup_chain` to
+`Project.check` or `verify` alongside provenance with `actual_mode="proved"`.
+The callback receives `(target, invocation)` after the build generates its ID.
+Return the authenticated record for that pair or `None` when unavailable.
+Never assign the new invocation to an old record.
+
+Both requested and actual modes must be `proved`. The review flag must be
+the boolean `True`. A malformed event stream or conflicting output, digest,
+configuration or revision blocks verification even with a successful chain.
+For a cache hit, the execution index and cache log must independently agree
+on the hit and its original producer. A verified report gets the
+`proof.verified` hint. Conflicting evidence gets `proof.review`.
+The caller is responsible for authenticating records and review decisions.
+Testing uses synthetic evidence only. The record must identify the same workspace,
+invocation and target, include the complete planned producer graph, and use a
+complete independently authenticated execution index. Its installed mapping
+must map every reviewed publication output to the exact local file. Warm cache
+hits additionally require the original uncached execution and cache receipt.
+
+A missing review, producer, execution result, publication link, cache lineage,
+installed digest or scope leaves the report `indeterminate`. A successful
+command, matching assumptions sidecar or forged output text cannot substitute
+for those records. Only a complete chain produces `verified`. The report keeps
+the reviewed `scope` and adds diagnostics for any unavailable assumptions or
+other unknown fields.

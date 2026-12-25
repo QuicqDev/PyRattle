@@ -1,0 +1,28 @@
+{
+  "issue": 289,
+  "title": "Reject a build that certifies itself",
+  "contract": "C8",
+  "positive_control": {
+    "independent_chain": true,
+    "verdict": "verified",
+    "scope": "main-mir"
+  },
+  "mutations": [
+    {"name": "reported mode", "verdict": "indeterminate"},
+    {"name": "action.inputs[\"digest\"]", "verdict": "indeterminate"},
+    {"name": "declared sidecar bytes", "verdict": "indeterminate"},
+    {"name": "Action identity", "verdict": "indeterminate"}
+  ],
+  "synthetic_review_controls": {
+    "cold": "proof.verified",
+    "warm": "proof.verified",
+    "generated_invocation_with_fixture_tool": "proof.verified",
+    "conflicting_events_or_digests": "indeterminate",
+    "unknown_or_conflicting_modes": "indeterminate",
+    "non_boolean_review": "indeterminate",
+    "fake_or_conflicting_index": "indeterminate",
+    "unavailable_or_replayed_lookup": "indeterminate"
+  },
+  "caller_authority_control": "indeterminate",
+  "sanitization": "No paths, command output, executable bytes, or credentials recorded."
+}

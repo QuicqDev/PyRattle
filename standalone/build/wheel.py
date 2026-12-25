@@ -5,6 +5,7 @@ import csv
 import hashlib
 import io
 import os
+import re
 import stat
 import tempfile
 import zipfile
@@ -13,6 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
 
+from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 from packaging.version import Version
 
@@ -24,6 +26,8 @@ class WheelSpec:
     name: str
     version: str
     output_dir: Path
+    requires: tuple[str, ...] = ()
+    console_script: tuple[str, str] | None = None
 
 
 class WheelResult(NamedTuple):
@@ -76,9 +80,14 @@ def write(spec: WheelSpec, tree: Path, epoch: int) -> WheelResult:
     ):
         raise ValueError("Expected a staged directory separate from the wheel output")
     timestamp = datetime.fromtimestamp(max(epoch, 315532800), timezone.utc)
+    dependencies = ""
+    for dependency in spec.requires:
+        if not dependency.isprintable():
+            raise ValueError("invalid dependency")
+        dependencies += f"Requires-Dist: {Requirement(dependency)}\n"
     metadata = (
         f"Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n"
-        "Requires-Python: >=3.10\n\n"
+        f"Requires-Python: >=3.10\n{dependencies}\n"
     )
     wheel = (
         "Wheel-Version: 1.0\nGenerator: pyrattl\nRoot-Is-Purelib: false\n"
@@ -104,6 +113,18 @@ def write(spec: WheelSpec, tree: Path, epoch: int) -> WheelResult:
                 add(path, data, mode)
             add(f"{info}/METADATA", metadata.encode())
             add(f"{info}/WHEEL", wheel.encode())
+            if spec.console_script:
+                command, function = spec.console_script
+                if not re.fullmatch(
+                    r"[A-Za-z0-9][A-Za-z0-9_-]*", command
+                ) or not re.fullmatch(
+                    r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*:[A-Za-z_]\w*", function
+                ):
+                    raise ValueError("invalid console script")
+                add(
+                    f"{info}/entry_points.txt",
+                    f"[console_scripts]\n{command} = {function}\n".encode(),
+                )
             record = f"{info}/RECORD"
             stream = io.StringIO(newline="")
             csv.writer(stream).writerows(sorted([*rows, (record, "", "")]))

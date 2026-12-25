@@ -1,0 +1,27 @@
+module(
+    name = "json_bridge",
+    bazel_compatibility = [">=9.3.1", "<10.0.0"],
+)
+
+# The version identifies a source snapshot. The archive override selects the
+# immutable source archive and keeps the sibling antt and third_party trees.
+bazel_dep(name = "rattle", version = "0.0.0-3237c1496bb7566637d2bacf51c67d8c984d4e56")
+
+# Reviewed GitHub source archive SHA-256. The prefix removes only the archive
+# wrapper, because Rattle symlinks resolve into sibling trees. Link the
+# module so model.bzl finds x86-model beside its resolved directory.
+archive_override(
+    module_name = "rattle",
+    urls = ["https://github.com/anthropics/rattle/archive/3237c1496bb7566637d2bacf51c67d8c984d4e56.tar.gz"],
+    integrity = "sha256-Tl1DC8PaCsKQr2XZeJmSPgjLKUHpUljRmGZsi3UkRvA=",
+    strip_prefix = "rattle-3237c1496bb7566637d2bacf51c67d8c984d4e56",
+    patch_cmds = [
+        "ln -s rattle/MODULE.bazel MODULE.bazel",
+        "cp rattle/BUILD.bazel BUILD.bazel",
+        "ln -s rattle/library library",
+        "ln -s rattle/bazel bazel",
+        "ln -s rattle/compiler compiler",
+        "ln -s rattle/logic logic",
+        "cp rattle/antt/BUILD.bazel antt/BUILD.bazel",
+    ],
+)

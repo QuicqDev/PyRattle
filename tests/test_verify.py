@@ -155,6 +155,17 @@ class CheckTests(unittest.TestCase):
             bazel_configuration_id="opt",
         )
 
+    def test_forged_success_cannot_verify_even_with_fresh_assumptions(self) -> None:
+        for binary, freshness in ((_BINARY, "fresh"), (b"substituted", "stale")):
+            with self.subTest(freshness=freshness):
+                self.binary.write_bytes(binary)
+                report = self.project.check("//pkg:app", provenance=self.provenance)
+                self.assertEqual(report.command.returncode, 0)
+                self.assertEqual(report.command.stdout, b"verified\n")
+                self.assertEqual(report.outputs, (self.binary, self.sidecar))
+                self.assertEqual(report.freshness, freshness)
+                self.assertEqual(report.verdict, "indeterminate")
+
     def test_current_and_cached_default_outputs(self) -> None:
         for data, status in (
             (_FOREIGN, "present"),

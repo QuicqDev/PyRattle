@@ -1,0 +1,98 @@
+#![dialect(Rust)]
+
+use crate::scalar::{parse_scalar, Cursor, Scalar};
+use crate::value::{Value, MAX_DEPTH, MAX_ITEMS};
+
+pub struct Limits {
+    pub max_depth: u32,
+    pub max_items: usize,
+    pub max_string_bytes: usize,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            max_depth: MAX_DEPTH,
+            max_items: MAX_ITEMS,
+            max_string_bytes: 4096,
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum ValidationError {
+    DepthLimit,
+    ItemLimit,
+    StringLimit,
+    InvalidNumber,
+}
+
+impl ValidationError {
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::DepthLimit => "depth_limit",
+            Self::ItemLimit => "item_limit",
+            Self::StringLimit => "string_limit",
+            Self::InvalidNumber => "invalid_number",
+        }
+    }
+}
+
+/// Apply tighter handler limits within the parser's structural bounds.
+/// As in parse_value, check container depth before charging each child.
+/// Object keys are already strings by construction (parse_value rejects others).
+pub fn validate(value: Value, limits: Limits) -> Result<Value, ValidationError> {
+    let mut remaining = limits.max_items.min(MAX_ITEMS);
+    check(
+        &value,
+        limits.max_depth.min(MAX_DEPTH),
+        &mut remaining,
+        limits.max_string_bytes,
+    )?;
+    Ok(value)
+}
+
+fn check(
+    value: &Value,
+    depth_left: u32,
+    remaining: &mut usize,
+    string_bytes: usize,
+) -> Result<(), ValidationError> {
+    match value {
+        Value::Scalar(Scalar::Number(token)) => {
+            // A caller can construct a Number without going through the parser.
+            // Require exactly one finite JSON number, including no whitespace.
+            let mut cursor = Cursor::new(token.as_bytes());
+            match parse_scalar(&mut cursor) {
+                Ok(Scalar::Number(parsed)) if parsed == *token => Ok(()),
+                _ => Err(ValidationError::InvalidNumber),
+            }
+        }
+        Value::Scalar(Scalar::String(text)) => check_string(text, string_bytes),
+        Value::Scalar(Scalar::Null | Scalar::Bool(_)) => Ok(()),
+        Value::Array(items) => {
+            let next = depth_left.checked_sub(1).ok_or(ValidationError::DepthLimit)?;
+            for item in items {
+                *remaining = remaining.checked_sub(1).ok_or(ValidationError::ItemLimit)?;
+                check(item, next, remaining, string_bytes)?;
+            }
+            Ok(())
+        }
+        Value::Object(members) => {
+            let next = depth_left.checked_sub(1).ok_or(ValidationError::DepthLimit)?;
+            for (key, item) in members {
+                *remaining = remaining.checked_sub(1).ok_or(ValidationError::ItemLimit)?;
+                check_string(key, string_bytes)?;
+                check(item, next, remaining, string_bytes)?;
+            }
+            Ok(())
+        }
+    }
+}
+
+fn check_string(text: &str, limit: usize) -> Result<(), ValidationError> {
+    if text.len() > limit {
+        return Err(ValidationError::StringLimit);
+    }
+    Ok(())
+}
