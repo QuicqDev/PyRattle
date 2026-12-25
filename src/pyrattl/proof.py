@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
 from stat import S_ISREG
-from typing import Literal
+from typing import Any, Literal
 
 from ._assumptions import AssumptionEvidence, BinaryOutputs, Build, collect
 from ._bep import _object, _records
@@ -15,11 +15,38 @@ from .build import _default_outputs, _local_file
 from .compiler_diagnostics import Diagnostic, parse_diagnostics
 from .project import CommandResult, validate_target
 
-__all__ = ["BinaryOutputs", "Build", "ProofProvenance", "ProofReport", "proof_report"]
+__all__ = [
+    "BinaryOutputs",
+    "Build",
+    "ProofCorroboration",
+    "ProofProvenance",
+    "ProofReport",
+    "proof_report",
+]
 
 Mode = Literal["proved", "unproved"]
 Verdict = Literal["verified", "failed", "skipped", "indeterminate"]
 Freshness = Literal["unbound", "stale", "fresh"]
+
+
+@dataclass(frozen=True)
+class ProofCorroboration:
+    """Independent Action v1 chain used to authorize a positive verdict.
+
+    ``action`` and the planned graph come from a trusted build-side record.
+    ``execution_index`` must be a complete independently authenticated index.
+    The installed mapping binds Action v1 publication names to the files under
+    review. Cache records are supplied when the action was served from cache.
+    """
+
+    action: Any
+    actions: Iterable[Any]
+    execution_index: Any
+    workspace: str
+    installed: Mapping[str, Path]
+    cache_records: Iterable[Any] = ()
+    cache_complete: bool = False
+    reviewed: bool = False
 
 
 @dataclass(frozen=True)
@@ -68,6 +95,8 @@ class ProofReport:
     diagnostics: tuple[str, ...]
     events: bytes
     configuration_digest: str | None
+    corroborated: bool = False
+    corroboration_scope: str | None = None
 
     @property
     def compiler_diagnostics(self) -> tuple[Diagnostic, ...]:
@@ -83,7 +112,9 @@ class ProofReport:
         return self.evidence.assumptions if self.evidence else None
 
     @property
-    def scope(self) -> Literal["conditional-mir", "unknown"]:
+    def scope(self) -> str:
+        if self.corroboration_scope is not None:
+            return self.corroboration_scope
         return self.evidence.scope if self.evidence else "unknown"
 
 
@@ -235,6 +266,73 @@ def _bind(
     return "fresh", evidence
 
 
+def _corroborate(
+    chain: ProofCorroboration,
+    *,
+    target: str,
+    invocation: str,
+    outputs: tuple[Path, ...],
+) -> tuple[str | None, str | None]:
+    """Validate the complete Action v1 chain and return scope and digest.
+
+    Every failure is converted to an unavailable result by the caller. This
+    keeps forged or partial evidence from changing a report to ``verified``.
+    """
+    action = chain.action
+    identity = getattr(action, "identity", ())
+    if (
+        not chain.reviewed
+        or not isinstance(chain.workspace, str)
+        or not chain.workspace.strip()
+        or not isinstance(identity, tuple)
+        or len(identity) != 4
+        or identity[0] != chain.workspace
+        or identity[1] != invocation
+        or identity[2] != target
+    ):
+        raise ValueError("Incomplete independent review or action identity")
+    publication = getattr(action, "publication", {})
+    paths = publication.get("outputs") if isinstance(publication, Mapping) else None
+    if not isinstance(paths, (tuple, list)) or len(paths) != len(outputs):
+        raise ValueError("Publication output inventory is unavailable")
+    by_name = {str(name): path for name, path in zip(paths, outputs, strict=True)}
+    if set(by_name) != set(chain.installed) or any(
+        by_name[name] != chain.installed[name] for name in by_name
+    ):
+        raise ValueError("Installed outputs differ from reviewed publication")
+    producer = getattr(action, "producer", {})
+    cache_hit = (
+        bool(producer.get("cache_producer")) if isinstance(producer, Mapping) else False
+    )
+    if cache_hit:
+        from ._cache_record import bind_cached_binary
+
+        digest = bind_cached_binary(
+            action,
+            chain.actions,
+            workspace=chain.workspace,
+            invocation=invocation,
+            installed=chain.installed,
+            trusted_records=chain.cache_records,
+            complete=chain.cache_complete,
+        )
+    else:
+        from ._chain import bind_checked_binary
+
+        digest = bind_checked_binary(
+            action,
+            chain.actions,
+            chain.execution_index,
+            workspace=chain.workspace,
+            invocation=invocation,
+            installed=chain.installed,
+        )
+    scope = getattr(action, "scope", {}).get("guarantee")
+    if not isinstance(scope, str) or not scope.strip():
+        raise ValueError("Proof scope is unavailable")
+    return scope, digest
+
+
 def proof_report(
     *,
     command: CommandResult,
@@ -253,6 +351,7 @@ def proof_report(
     bin_root: Path | None = None,
     binary_outputs: BinaryOutputs | None = None,
     executable_sha256: str | None = None,
+    corroboration: ProofCorroboration | None = None,
 ) -> ProofReport:
     """Inspect trusted, stable default outputs. No command is launched here.
 
@@ -276,6 +375,8 @@ def proof_report(
     evidence = None
     freshness: Freshness = "unbound"
     verdict: Verdict
+    corroborated = False
+    corroboration_scope: str | None = None
     if command.returncode:
         verdict = "indeterminate"
         diagnostics.append(f"Build failed with return code {command.returncode}")
@@ -335,6 +436,37 @@ def proof_report(
                     digests,
                     executable_sha256,
                 )
+        # A supplied chain must be checked even when caller-reported mode
+        # would otherwise classify a successful command as skipped. A mode
+        # mutation must never turn a corroborated report into a positive claim.
+        if corroboration is not None and verdict == "skipped":
+            verdict = "indeterminate"
+        if (
+            corroboration is not None
+            and verdict == "indeterminate"
+            and not build_diagnostics
+        ):
+            try:
+                corroboration_scope, _ = _corroborate(
+                    corroboration, target=target, invocation=invocation, outputs=outputs
+                )
+            except (
+                AttributeError,
+                KeyError,
+                TypeError,
+                ValueError,
+                OSError,
+                StopIteration,
+            ) as error:
+                diagnostics.append(f"Independent proof chain unavailable: {error}")
+            else:
+                if actual_mode == "proved" or actual_mode is None:
+                    verdict = "verified"
+                    corroborated = True
+                    diagnostics.append("Proof chain independently corroborated")
+                else:
+                    diagnostics.append("Proof chain mode is not proved")
+
         if verdict != "skipped" and freshness != "fresh":
             detail = evidence.status if evidence else freshness
             diagnostics.append(f"Assumption evidence is {detail}")
@@ -351,6 +483,8 @@ def proof_report(
         tool_versions=tool_versions,
         inputs_digest=inputs_digest,
         configuration_digest=configuration_digest,
+        corroborated=corroborated,
+        corroboration_scope=corroboration_scope,
         events=events,
         bin_root=bin_root,
         artifact_digests=tuple(digests.items()),

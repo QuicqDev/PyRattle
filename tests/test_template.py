@@ -32,8 +32,9 @@ def python(
 class TemplateTests(unittest.TestCase):
     def test_installed_starter_matches_sources(self) -> None:
         package = Path(pyrattl.__file__).resolve().parent
-        if package == ROOT / "src" / "pyrattl":
-            self.skipTest("template packaging requires an installed wheel")
+        self.assertNotEqual(
+            package, ROOT / "src" / "pyrattl", "expected the installed bridge wheel"
+        )
         installed = package / "_template"
         names = {
             "README.md",

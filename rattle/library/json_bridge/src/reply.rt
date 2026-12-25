@@ -1,0 +1,120 @@
+#![dialect(Rust)]
+
+use crate::reader::Bytes;
+use crate::scalar::Scalar;
+use crate::validate::{validate, Limits, ValidationError};
+use crate::value::Value;
+
+// The byte-count v1 maximum includes the terminating LF.
+pub const MAX_REPLY_BYTES: usize = 32;
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Status {
+    Ok,
+    InvalidRequest,
+    TooLarge,
+    HandlerError,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum EncodeError {
+    TooLarge,
+    InvalidValue(ValidationError),
+}
+
+pub fn encode_reply(version: u32, status: Status, value: Value) -> Result<Bytes, EncodeError> {
+    encode_reply_with_limit(version, status, value, MAX_REPLY_BYTES)
+}
+
+pub fn encode_reply_with_limit(
+    version: u32,
+    status: Status,
+    value: Value,
+    limit: usize,
+) -> Result<Bytes, EncodeError> {
+    let mut out = Encoder { bytes: Bytes::new(), limit };
+    out.push(b"[")?;
+    out.push(version.to_string().as_bytes())?;
+    match status {
+        Status::Ok => {
+            out.push(b", \"ok\", ")?;
+            // Check constructed numbers and nesting before emitting raw tokens.
+            // The output budget below covers strings after JSON escaping.
+            let limits = Limits { max_string_bytes: usize::MAX, ..Limits::default() };
+            let checked = validate(value, limits).map_err(EncodeError::InvalidValue)?;
+            out.value(&checked)?;
+        }
+        Status::InvalidRequest => out.push(b", \"error\", \"invalid_request\"")?,
+        Status::TooLarge => out.push(b", \"error\", \"too_large\"")?,
+        Status::HandlerError => out.push(b", \"error\", \"handler_error\"")?,
+    }
+    out.push(b"]\n")?;
+    Ok(out.bytes)
+}
+
+struct Encoder {
+    bytes: Bytes,
+    limit: usize,
+}
+
+impl Encoder {
+    fn push(&mut self, data: &[u8]) -> Result<(), EncodeError> {
+        if data.len() > self.limit - self.bytes.len() {
+            return Err(EncodeError::TooLarge);
+        }
+        self.bytes.extend_from_slice(data);
+        Ok(())
+    }
+
+    fn string(&mut self, text: &str) -> Result<(), EncodeError> {
+        const HEX: &[u8; 16] = b"0123456789abcdef";
+        self.push(b"\"")?;
+        for byte in text.bytes() {
+            match byte {
+                b'"' | b'\\' => self.push(&[b'\\', byte])?,
+                8 => self.push(b"\\b")?,
+                9 => self.push(b"\\t")?,
+                10 => self.push(b"\\n")?,
+                12 => self.push(b"\\f")?,
+                13 => self.push(b"\\r")?,
+                0..=31 => self.push(&[
+                    b'\\', b'u', b'0', b'0', HEX[(byte >> 4) as usize], HEX[(byte & 15) as usize],
+                ])?,
+                _ => self.push(&[byte])?,
+            }
+        }
+        self.push(b"\"")
+    }
+
+    fn value(&mut self, value: &Value) -> Result<(), EncodeError> {
+        match value {
+            Value::Scalar(Scalar::Null) => self.push(b"null"),
+            Value::Scalar(Scalar::Bool(true)) => self.push(b"true"),
+            Value::Scalar(Scalar::Bool(false)) => self.push(b"false"),
+            Value::Scalar(Scalar::Number(token)) => self.push(token.as_bytes()),
+            Value::Scalar(Scalar::String(text)) => self.string(text),
+            Value::Array(items) => {
+                self.push(b"[")?;
+                for (index, item) in items.iter().enumerate() {
+                    if index != 0 {
+                        self.push(b", ")?;
+                    }
+                    self.value(item)?;
+                }
+                self.push(b"]")
+            }
+            Value::Object(members) => {
+                self.push(b"{")?;
+                for (index, (key, item)) in members.iter().enumerate() {
+                    if index != 0 {
+                        self.push(b", ")?;
+                    }
+                    self.string(key)?;
+                    self.push(b": ")?;
+                    self.value(item)?;
+                }
+                self.push(b"}")
+            }
+        }
+    }
+}

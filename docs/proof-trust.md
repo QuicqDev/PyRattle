@@ -1,0 +1,24 @@
+# Proof trust boundary
+
+Issue #289 closes the circular-validation case. A successful command and a
+caller-supplied mode are observations. Neither one authorizes `verified`.
+`proof_report` can return that verdict only after an independently reviewed
+Action v1 chain binds the configured target to the checked producer, the
+complete execution index, the publication bytes and the installed file.
+
+The trust regression suite keeps one positive control and mutates one trust
+input at a time. It changes the reported mode, the checked source digest, the
+published sidecar inventory and the Action identity. Every mutation returns
+`indeterminate`. The positive control remains `verified`, which detects an
+overly strict gate that rejects a complete chain as well as a weak gate that
+accepts forged evidence.
+
+The caller has no authority to promote a report. Passing
+`actual_mode="proved"`, changing command output, or setting a successful exit
+code without a corroboration record leaves the result `indeterminate`. The
+review flag is metadata on the independently supplied record and cannot repair
+an identity, digest, publication or execution-index mismatch.
+
+The test records only verdicts and mutation names. It excludes workspace paths,
+command output, executable bytes and any build-service credentials. See
+[`evidence/C8.json`](../evidence/C8.json) for the sanitized run summary.

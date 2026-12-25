@@ -1,0 +1,18 @@
+{
+  "issue": 289,
+  "title": "Reject a build that certifies itself",
+  "contract": "C8",
+  "positive_control": {
+    "independent_chain": true,
+    "verdict": "verified",
+    "scope": "main-mir"
+  },
+  "mutations": [
+    {"name": "reported mode", "verdict": "indeterminate"},
+    {"name": "checked source digest", "verdict": "indeterminate"},
+    {"name": "published sidecar inventory", "verdict": "indeterminate"},
+    {"name": "Action identity", "verdict": "indeterminate"}
+  ],
+  "caller_authority_control": "indeterminate",
+  "sanitization": "No paths, command output, executable bytes, or credentials recorded."
+}

@@ -1,0 +1,23 @@
+[
+  {"input":"[null,false,true,-0,1.250E+2,9007199254740993,{\"雪\":\"e\\u0301\"}]","max_depth":2,"max_items":8,"max_string_bytes":3},
+  {"input":"\"\"","max_depth":0,"max_items":0,"max_string_bytes":0},
+  {"input":"{}","max_depth":1,"max_items":0},
+  {"input":"[{\"x\":[0]}]","max_depth":3,"max_items":3},
+  {"input":"[{\"x\":[]}]","max_depth":2,"error":"depth_limit"},
+  {"input":"[0]","max_depth":0,"max_items":0,"error":"depth_limit"},
+  {"input":"{\"a\":[0],\"b\":[1]}","max_items":3,"error":"item_limit"},
+  {"input":"{\"雪\":null}","max_items":0,"max_string_bytes":2,"error":"item_limit"},
+  {"input":"{\"雪\":null}","max_string_bytes":2,"error":"string_limit"},
+  {"input":"[\"\\ud83d\\ude42\"]","max_string_bytes":4},
+  {"input":"[\"\\ud83d\\ude42\"]","max_string_bytes":3,"error":"string_limit"},
+  {"input":"{1:false}","parse_error":"ExpectedKey"},
+  {"input":"[{null:0}]","parse_error":"ExpectedKey"},
+  {"number":"NaN","error":"invalid_number"},
+  {"number":"Infinity","error":"invalid_number"},
+  {"number":"-Infinity","error":"invalid_number"},
+  {"number":"1e999","error":"invalid_number"},
+  {"number":"01","error":"invalid_number"},
+  {"number":" 1","error":"invalid_number"},
+  {"number":"1,2","error":"invalid_number"},
+  {"number":"true","error":"invalid_number"}
+]

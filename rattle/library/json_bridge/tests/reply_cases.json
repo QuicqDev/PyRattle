@@ -1,0 +1,88 @@
+[
+  {
+    "version": 1,
+    "status": "ok",
+    "value": 4089,
+    "stdout": "[1, \"ok\", 4089]\n"
+  },
+  {
+    "version": 1,
+    "status": "invalid_request",
+    "value": "ignored",
+    "stdout": "[1, \"error\", \"invalid_request\"]\n"
+  },
+  {
+    "version": 1,
+    "status": "too_large",
+    "value": "ignored",
+    "stdout": "[1, \"error\", \"too_large\"]\n"
+  },
+  {
+    "version": 1,
+    "status": "handler_error",
+    "value": "ignored",
+    "stdout": "[1, \"error\", \"handler_error\"]\n"
+  },
+  {
+    "version": 1,
+    "status": "ok",
+    "value": "雪🙂",
+    "stdout": "[1, \"ok\", \"雪🙂\"]\n"
+  },
+  {
+    "version": 1,
+    "status": "ok",
+    "value": "雪雪雪雪雪雪",
+    "stdout": "[1, \"ok\", \"雪雪雪雪雪雪\"]\n"
+  },
+  {
+    "version": 1,
+    "status": "ok",
+    "value": "雪雪雪雪雪雪a",
+    "error": "TooLarge"
+  },
+  {
+    "version": 1,
+    "status": "ok",
+    "value": "\"\b\t\n\f\r\\/\u0000\u001f",
+    "limit": 64,
+    "stdout": "[1, \"ok\", \"\\\"\\b\\t\\n\\f\\r\\\\/\\u0000\\u001f\"]\n"
+  },
+  {
+    "version": 4294967295,
+    "status": "ok",
+    "value": {
+      "z": [
+        null,
+        false,
+        true,
+        {},
+        []
+      ],
+      "a\n\"": "é"
+    },
+    "limit": 128,
+    "stdout": "[4294967295, \"ok\", {\"a\\n\\\"\": \"é\", \"z\": [null, false, true, {}, []]}]\n"
+  },
+  {
+    "version": 1,
+    "status": "ok",
+    "value": "\u0000",
+    "limit": 20,
+    "stdout": "[1, \"ok\", \"\\u0000\"]\n"
+  },
+  {
+    "version": 1,
+    "status": "ok",
+    "value": "\u0000",
+    "limit": 19,
+    "error": "TooLarge"
+  },
+  {
+    "version": 1,
+    "status": "ok",
+    "value": null,
+    "limit": 0,
+    "error": "TooLarge"
+  }
+]

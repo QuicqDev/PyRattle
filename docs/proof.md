@@ -93,6 +93,20 @@ and invocation. A fresh log line may be absent. Account for trusted
 that chain in the default outputs. An output index alone can bind the
 assumptions file but cannot establish proof success.
 
+## Verification acceptance criteria
+
+If proof is required, stop unless `report.verdict == "verified"`.
+No current PyRattle API produces that verdict or accepts a proof attestation.
+Reject `failed`, `skipped` and `indeterminate`. Preserve the command, events
+and diagnostics. Even `report.freshness == "fresh"` applies only to the
+assumptions file.
+
+The [Action v1 source map and fixtures](action-record.md) describe what
+a future verifier would need. Require a trusted result for the same
+workspace, invocation, configured target, inputs and scope. Check all
+required validations, prechecked dependencies, cache origins and the
+publication chain against independent digests. Reject any gap or conflict.
+
 ## Interpret the verdict
 
 At [the pinned Rattle revision][rules], both
@@ -168,3 +182,19 @@ and an empty list both leave the absence of assumptions unproven.
 [publish]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/bazel/rules.bzl#L204-L214
 [hosted]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/compiler/cli/rattle/src/hosted.rt#L23-L44
 [checked]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/bazel/checked.bzl#L4-L8
+
+## Corroborate a positive result
+
+`proof_report` and `Project.check` accept a `ProofCorroboration` record for a
+reviewed Action v1 chain. The record must identify the same workspace,
+invocation and target, include the complete planned producer graph, and use a
+complete independently authenticated execution index. Its installed mapping
+must map every reviewed publication output to the exact local file. Warm cache
+hits additionally require the original uncached execution and cache receipt.
+
+A missing review, producer, execution result, publication link, cache lineage,
+installed digest or scope leaves the report `indeterminate`. A successful
+command, matching assumptions sidecar or forged output text cannot substitute
+for those records. Only a complete chain produces `verified`. The report keeps
+the reviewed `scope` and adds diagnostics for any unavailable assumptions or
+other unknown fields.

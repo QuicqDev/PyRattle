@@ -45,7 +45,21 @@ and SHA-256 digests when present. It never searches `bazel-bin`.
 A cache hit can be valid. Trust the Bazel installation and output tree,
 especially when file metadata is absent. The returned program uses a path
 whose contents a later build can change. Keep the tree stable through
-execution. A successful build alone establishes no proof status.
+execution.
+
+## When proof is required
+
+A successful build alone establishes no proof status. A `BuildResult`
+records a completed command even on failure. When `result.program is not None`,
+the adapter matched a supported executable after Bazel succeeded. Both
+proved and unproved actions can publish that path, including on cache hits.
+
+Use [Project.check or verify](verify.md) to inspect a separate build.
+Keep the [proof gate](proof.md#verification-acceptance-criteria) closed.
+PyRattle cannot return `verified`. A successful proved-mode build remains
+`indeterminate` even with fresh assumptions. A consistent successful
+unproved build can be `skipped`. Neither authorizes execution under a
+proof requirement. The example above assumes you already trust the binary.
 
 This workflow has fake-tool coverage only. Live validation against the
 pinned toolchain remains pending.

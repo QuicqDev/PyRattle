@@ -1,0 +1,159 @@
+#![dialect(Rust)]
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Scalar {
+    Null,
+    Bool(bool),
+    // Preserve precision and negative zero after checking the finite range.
+    Number(String),
+    String(String),
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum ParseError {
+    InvalidScalar,
+    InvalidString,
+    InvalidNumber,
+}
+
+/// Only the unread part of the caller's bounded slice is accessible.
+pub struct Cursor<'a> {
+    pub remaining: &'a [u8],
+}
+
+impl<'a> Cursor<'a> {
+    pub fn new(input: &'a [u8]) -> Self {
+        Self { remaining: input }
+    }
+
+    pub fn peek(&self) -> Option<u8> {
+        self.remaining.first().copied()
+    }
+
+    pub fn consume(&mut self, prefix: &[u8]) -> bool {
+        if let Some(rest) = self.remaining.strip_prefix(prefix) {
+            self.remaining = rest;
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn skip_whitespace(&mut self) {
+        while matches!(self.peek(), Some(b' ' | b'\n' | b'\r' | b'\t')) {
+            self.remaining = &self.remaining[1..];
+        }
+    }
+
+    fn string_byte(&mut self) -> Result<u8, ParseError> {
+        let (&byte, rest) = self.remaining.split_first().ok_or(ParseError::InvalidString)?;
+        self.remaining = rest;
+        Ok(byte)
+    }
+}
+
+/// Leave whitespace and structural delimiters for the enclosing value parser.
+/// Object keys use parse_string directly because they are followed by a colon.
+pub fn parse_scalar(cursor: &mut Cursor) -> Result<Scalar, ParseError> {
+    cursor.skip_whitespace();
+    let value = match cursor.peek() {
+        Some(b'n') if cursor.consume(b"null") => Scalar::Null,
+        Some(b't') if cursor.consume(b"true") => Scalar::Bool(true),
+        Some(b'f') if cursor.consume(b"false") => Scalar::Bool(false),
+        Some(b'"') => Scalar::String(parse_string(cursor)?),
+        Some(b'-' | b'0'..=b'9') => Scalar::Number(parse_number(cursor)?),
+        _ => return Err(ParseError::InvalidScalar),
+    };
+    match cursor.peek() {
+        None | Some(b' ' | b'\n' | b'\r' | b'\t' | b',' | b']' | b'}') => Ok(value),
+        _ => Err(ParseError::InvalidScalar),
+    }
+}
+
+fn digits(cursor: &mut Cursor) -> Result<(), ParseError> {
+    let start = cursor.remaining.len();
+    while matches!(cursor.peek(), Some(b'0'..=b'9')) {
+        cursor.remaining = &cursor.remaining[1..];
+    }
+    if cursor.remaining.len() == start {
+        return Err(ParseError::InvalidNumber);
+    }
+    Ok(())
+}
+
+fn parse_number(cursor: &mut Cursor) -> Result<String, ParseError> {
+    let input = cursor.remaining;
+    cursor.consume(b"-");
+    if !cursor.consume(b"0") {
+        digits(cursor)?;
+    }
+    if cursor.consume(b".") {
+        digits(cursor)?;
+    }
+    if cursor.consume(b"e") || cursor.consume(b"E") {
+        if !cursor.consume(b"+") {
+            cursor.consume(b"-");
+        }
+        digits(cursor)?;
+    }
+    let token = std::str::from_utf8(&input[..input.len() - cursor.remaining.len()])
+        .map_err(|_| ParseError::InvalidNumber)?;
+    if !token.parse::<f64>().map_err(|_| ParseError::InvalidNumber)?.is_finite() {
+        return Err(ParseError::InvalidNumber);
+    }
+    Ok(token.to_owned())
+}
+
+fn hex_quad(cursor: &mut Cursor) -> Result<u32, ParseError> {
+    let mut value = 0;
+    for _ in 0..4 {
+        let digit = char::from(cursor.string_byte()?).to_digit(16)
+            .ok_or(ParseError::InvalidString)?;
+        value = value * 16 + digit;
+    }
+    Ok(value)
+}
+
+fn unicode_escape(cursor: &mut Cursor) -> Result<char, ParseError> {
+    let high = hex_quad(cursor)?;
+    let code = if (0xd800..=0xdbff).contains(&high) {
+        if !cursor.consume(b"\\u") {
+            return Err(ParseError::InvalidString);
+        }
+        let low = hex_quad(cursor)?;
+        if !(0xdc00..=0xdfff).contains(&low) {
+            return Err(ParseError::InvalidString);
+        }
+        0x10000 + ((high - 0xd800) << 10) + (low - 0xdc00)
+    } else {
+        high
+    };
+    char::from_u32(code).ok_or(ParseError::InvalidString)
+}
+
+pub fn parse_string(cursor: &mut Cursor) -> Result<String, ParseError> {
+    if !cursor.consume(b"\"") {
+        return Err(ParseError::InvalidString);
+    }
+    let mut bytes = Vec::new();
+    loop {
+        match cursor.string_byte()? {
+            b'"' => return String::from_utf8(bytes).map_err(|_| ParseError::InvalidString),
+            0..=31 => return Err(ParseError::InvalidString),
+            b'\\' => match cursor.string_byte()? {
+                ch @ (b'"' | b'\\' | b'/') => bytes.push(ch),
+                b'b' => bytes.push(8),
+                b'f' => bytes.push(12),
+                b'n' => bytes.push(b'\n'),
+                b'r' => bytes.push(b'\r'),
+                b't' => bytes.push(b'\t'),
+                b'u' => {
+                    let mut buf = [0; 4];
+                    bytes.extend_from_slice(unicode_escape(cursor)?.encode_utf8(&mut buf).as_bytes());
+                }
+                _ => return Err(ParseError::InvalidString),
+            },
+            ch => bytes.push(ch),
+        }
+    }
+}

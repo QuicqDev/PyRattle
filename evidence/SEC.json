@@ -1,0 +1,36 @@
+{
+  "issue": 501,
+  "observed_at_utc": "2026-12-24T20:05:20Z",
+  "decision": "DENIED",
+  "publication_allowed": false,
+  "repository": "QuicqDev/PyRattle",
+  "main_commit": "b8da7075d2ccb7ed79eaf9dbda265f358c5204a5",
+  "workflow": {
+    "path": ".github/workflows/publish.yml",
+    "state": "active",
+    "live_and_local_blob_sha": "153ad0ad19d0363091666a7c7b18c2b1735fbb7a",
+    "build_permissions": {"contents": "read"},
+    "build_persists_credentials": false,
+    "oidc_write_jobs": ["publish"],
+    "github_release_contents_write_requires_publish_success": true
+  },
+  "environment": {
+    "name": "pypi",
+    "allowed_branches": ["main"],
+    "sole_required_reviewer_matches_designated_owner": true,
+    "admin_bypass": false,
+    "prevent_self_review": false
+  },
+  "pypi_trusted_publisher": {
+    "expected": {
+      "project": "pyrattl",
+      "repository": "QuicqDev/PyRattle",
+      "workflow": "publish.yml",
+      "environment": "pypi"
+    },
+    "observed": null,
+    "status": "UNVERIFIED",
+    "reason": "PyPI publisher settings returned HTTP 303 to login. The current binding could not be inspected."
+  },
+  "required_before_dispatch": "Verify the live PyPI Trusted Publisher against all expected fields and repeat the audit. Missing access or a mismatch blocks publication."
+}

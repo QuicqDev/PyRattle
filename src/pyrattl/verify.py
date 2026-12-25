@@ -1,7 +1,14 @@
 """Request a target's default proof checks through Bazel."""
 
 from .project import Project
-from .proof import Mode, ProofProvenance, ProofReport, _validate_modes, proof_report
+from .proof import (
+    Mode,
+    ProofCorroboration,
+    ProofProvenance,
+    ProofReport,
+    _validate_modes,
+    proof_report,
+)
 
 
 def verify(
@@ -9,6 +16,7 @@ def verify(
     target: str,
     *,
     provenance: ProofProvenance | None = None,
+    corroboration: ProofCorroboration | None = None,
     requested_mode: Mode = "proved",
     allow_unproved: bool = False,
 ) -> ProofReport:
@@ -49,4 +57,5 @@ def verify(
         configuration_digest=provenance.configuration_digest if provenance else None,
         bin_root=provenance.bin_root if provenance else None,
         binary_outputs=record,
+        corroboration=corroboration,
     )
