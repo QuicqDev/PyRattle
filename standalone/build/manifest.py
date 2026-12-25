@@ -3,6 +3,8 @@
 Libraries identify producer inputs by relative path and SHA-256. Files identify
 the installed tree, including integer Unix permission bits. Array order is
 preserved. Canonical JSON uses sorted keys, compact separators and UTF-8.
+Paths follow case-sensitive Linux semantics. Compare Unicode code points
+exactly, without case folding or Unicode normalization.
 Parsing checks declarations only, without reading or staging any payload.
 """
 
@@ -120,7 +122,11 @@ class PayloadV1:
         """Reject incomplete or ambiguous records before returning a payload."""
         if isinstance(data, bytes):
             data = data.decode("utf-8")
-        record = _record(json.loads(data, object_pairs_hook=_unique_object), cls)
+        try:
+            decoded = json.loads(data, object_pairs_hook=_unique_object)
+        except RecursionError as exc:
+            raise ValueError("manifest JSON is nested too deeply") from exc
+        record = _record(decoded, cls)
         for key, schema in (("libraries", Library), ("files", PayloadFile)):
             if not isinstance(record[key], list) or not record[key]:
                 raise ValueError(f"expected nonempty array for {key}")

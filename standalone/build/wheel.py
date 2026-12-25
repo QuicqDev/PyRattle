@@ -4,6 +4,7 @@ import base64
 import csv
 import hashlib
 import io
+import os
 import stat
 import tempfile
 import zipfile
@@ -32,8 +33,11 @@ class WheelResult(NamedTuple):
     installed_bytes: int
 
 
-def _members(tree: Path):
-    for path in sorted(tree.rglob("*")):
+def _members(tree: Path, directory: Path | None = None):
+    # Glob can suppress directory scan errors and silently omit payload files.
+    with os.scandir(directory or tree) as entries:
+        paths = sorted(Path(entry.path) for entry in entries)
+    for path in paths:
         relative = path.relative_to(tree)
         mode = path.lstat().st_mode
         if (
@@ -44,7 +48,9 @@ def _members(tree: Path):
             or not (stat.S_ISREG(mode) or stat.S_ISDIR(mode))
         ):
             raise ValueError(f"Unsupported wheel member: {relative}")
-        if stat.S_ISREG(mode):
+        if stat.S_ISDIR(mode):
+            yield from _members(tree, path)
+        else:
             yield (
                 relative.as_posix(),
                 path.read_bytes(),
