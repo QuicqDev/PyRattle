@@ -41,6 +41,18 @@ def main() -> None:
             cwd=ROOT,
             check=True,
         )
+        dist = work / "dist"
+        subprocess.run(
+            [python, "-I", "-m", "hatchling", "build", "-t", "wheel", "-d", dist],
+            cwd=ROOT,
+            check=True,
+        )
+        (bridge,) = dist.glob("pyrattl-*.whl")
+        subprocess.run(
+            [python, "-I", "-m", "pip", "install", "--no-index", "--no-deps", bridge],
+            cwd=ROOT,
+            check=True,
+        )
         report = work / "results.xml"
         env = os.environ.copy()
         for key in ("PYTEST_ADDOPTS", "PYTEST_PLUGINS", "PYTHONPATH", "PYTHONHOME"):

@@ -33,6 +33,20 @@ done
 
 Supply that directory to `--library-dir` below. Keep the matching compiler with it.
 
+From the PyRattle checkout, record the prepared libraries on the trusted
+producer and check a copy against that reviewed record before the bank run.
+
+```sh
+python -I scripts/check_libraries.py "$prepared" > libraries.json
+python -I scripts/check_libraries.py "$copy" --check libraries.json
+```
+
+The checker records the bank dependency order and the seven libraries in
+compiler order, with relative paths and SHA-256 digests for all 28 files.
+It expects a stable copy with no symlinks at the root, crate directories
+or input files. It ignores unrelated files and does not check the compiler,
+source, or binary compatibility.
+
 The Python call never runs Bazel, bootstraps tools, or discovers dependencies.
 Supply the full ordered mapping of prepared standard libraries, including
 transitive dependencies. Rattle gives these crates special privileges, such
