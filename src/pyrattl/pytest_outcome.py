@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Final
 
-from .testing import TestResult
+from .testing import TestResult, _count
 
 __all__ = ["Outcome", "classify_test"]
 
@@ -26,15 +26,12 @@ _KNOWN_STATUSES: Final = frozenset(
 def _counts(result: TestResult) -> tuple[int, int] | None:
     """Return usable run counts, or ``None`` for contradictory evidence."""
 
-    runs = result.total_runs
-    cached = result.cached_runs
-    if (
-        type(runs) is not int
-        or type(cached) is not int
-        or runs < 0
-        or cached < 0
-        or cached > runs
-    ):
+    try:
+        runs = _count(result.total_runs)
+        cached = _count(result.cached_runs)
+    except ValueError:
+        return None
+    if cached > runs:
         return None
     return runs, cached
 
@@ -75,7 +72,7 @@ def classify_test(result: TestResult, require_uncached: bool = False) -> Outcome
 
     Only a confirmed passing result, or a cached result when ``require_uncached``
     is false, is allowed to pass. Unsupported, absent, flaky, and contradictory
-    results always fail. Counts are retained in every outcome for reporting.
+    results always fail. Invalid run counts are reported as zero.
     """
 
     if type(require_uncached) is not bool:
@@ -98,14 +95,12 @@ def classify_test(result: TestResult, require_uncached: bool = False) -> Outcome
         if runs <= 0 or cached <= 0:
             return Outcome(False, "inconsistent", runs, cached)
         return Outcome(not require_uncached, "cached", runs, cached)
-    if status in {"failed", "timeout"}:
+    if status in {"failed", "timeout", "flaky"}:
         if runs <= 0:
             return Outcome(False, "inconsistent", runs, cached)
         return Outcome(False, status, runs, cached)
     if status == "build_failed":
         return Outcome(False, status, runs, cached)
-    if status == "flaky":
-        return Outcome(False, "flaky", runs, cached)
     if status == "missing":
         return Outcome(False, "missing", runs, cached)
     if status == "indeterminate":

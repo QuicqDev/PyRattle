@@ -45,7 +45,11 @@ def run(
     _capture.validate_text_input(input)
     timeout = _capture.text_timeout(timeout)
     path = os.path.abspath(executable)
-    if stdout_limit is not None or stderr_limit is not None:
+    if (
+        stdout_limit is not None
+        or stderr_limit is not None
+        or (timeout is not None and timeout > _capture._MAX_WAIT)
+    ):
         data = (
             input.replace("\n", os.linesep).encode("utf-8")
             if input is not None
@@ -92,7 +96,11 @@ def run_bytes(
     _capture.validate_binary_input(input)
     _capture.validate_timeout(timeout)
     path = os.path.abspath(executable)
-    if stdout_limit is not None or stderr_limit is not None:
+    if (
+        stdout_limit is not None
+        or stderr_limit is not None
+        or (timeout is not None and timeout > _capture._MAX_WAIT)
+    ):
         result = _capture.capture(
             [path, *args], input, timeout, cwd, env, stdout_limit, stderr_limit
         )

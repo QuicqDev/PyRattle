@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Literal
 if TYPE_CHECKING:
     from .build import BuildResult
     from .incremental import IncrementalResult
-    from .proof import Mode, ProofProvenance, ProofReport
+    from .proof import CorroborationSource, Mode, ProofProvenance, ProofReport
     from .testing import TestResult
 else:
     # Resolve the public types only when a caller evaluates the annotations.
@@ -30,6 +30,9 @@ else:
     IncrementalResult = _deferred("incremental", "IncrementalResult")
     Mode = _deferred("proof", "Mode")
     # Python 3.10 cannot apply | None directly to a ForwardRef.
+    CorroborationSource = _Optional[  # noqa: UP045
+        _deferred("proof", "CorroborationSource")
+    ]
     ProofProvenance = _Optional[  # noqa: UP045
         _deferred("proof", "ProofProvenance")
     ]
@@ -116,6 +119,7 @@ class Project:
         target: str,
         *,
         provenance: ProofProvenance | None = None,
+        corroboration: CorroborationSource | None = None,
         requested_mode: Mode = "proved",
         allow_unproved: bool = False,
     ) -> ProofReport:
@@ -124,6 +128,7 @@ class Project:
 
         if (
             provenance is None
+            and corroboration is None
             and requested_mode == "proved"
             and allow_unproved is False
         ):
@@ -132,6 +137,7 @@ class Project:
             self,
             target,
             provenance=provenance,
+            corroboration=corroboration,
             requested_mode=requested_mode,
             allow_unproved=allow_unproved,
         )

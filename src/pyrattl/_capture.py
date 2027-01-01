@@ -9,6 +9,9 @@ from collections.abc import Mapping
 from fractions import Fraction
 from typing import IO, cast
 
+# Stay below platform millisecond and thread wait limits.
+_MAX_WAIT = 86400.0
+
 
 class OutputLimitExceeded(subprocess.SubprocessError):
     """A child emitted more than the configured byte limit on one stream."""
@@ -83,7 +86,11 @@ class _Output:
 
 
 def _remaining(deadline: float | None) -> float | None:
-    return None if deadline is None else max(0, deadline - time.monotonic())
+    return (
+        None
+        if deadline is None
+        else min(_MAX_WAIT, max(0, deadline - time.monotonic()))
+    )
 
 
 def _communicate(
@@ -159,13 +166,16 @@ def _communicate_windows(
             jobs = [pool.submit(drain, output) for output in outputs]
             if child.stdin is not None:
                 jobs.append(pool.submit(feed, child.stdin))
-            done, pending = wait(
-                jobs, timeout=_remaining(deadline), return_when=FIRST_EXCEPTION
-            )
-            for job in done:
-                job.result()
-            if pending:
-                raise TimeoutError
+            while True:
+                done, pending = wait(
+                    jobs, timeout=_remaining(deadline), return_when=FIRST_EXCEPTION
+                )
+                for job in done:
+                    job.result()
+                if not pending:
+                    break
+                if _remaining(deadline) == 0:
+                    raise TimeoutError
         except BaseException:
             stop.set()
             child.kill()  # Release blocked workers before joining them.
@@ -198,7 +208,13 @@ def capture(
             stderr = _Output("stderr", child.stderr, stderr_limit)
             communicate = _communicate_windows if os.name == "nt" else _communicate
             communicate(child, data or b"", (stdout, stderr), deadline)
-            code = child.wait(timeout=_remaining(deadline))
+            while True:
+                try:
+                    code = child.wait(timeout=_remaining(deadline))
+                    break
+                except subprocess.TimeoutExpired:
+                    if _remaining(deadline) == 0:
+                        raise
         except (TimeoutError, subprocess.TimeoutExpired):
             child.kill()
             if timeout is None:

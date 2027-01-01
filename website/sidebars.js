@@ -9,7 +9,7 @@ module.exports = {
         slug: '/',
         description: 'Choose a guide for your role or try the Python bridge with a short example.',
       },
-      items: ['beginner', 'start-here', 'first-run', 'troubleshooting'],
+      items: ['beginner', 'start-here', 'first-run', 'troubleshooting', 'feedback-study'],
     },
     {
       type: 'category',
@@ -30,7 +30,7 @@ module.exports = {
     {
       type: 'category',
       label: 'Verification',
-      items: ['contracts', 'verify', 'assumptions'],
+      items: ['contracts', 'verify', 'assumptions', 'action-record'],
     },
     {
       type: 'category',
