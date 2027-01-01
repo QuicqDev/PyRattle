@@ -13,9 +13,10 @@ It fails on test errors, skips, or missing signing coverage. Direct pytest
 runs without `cryptography` can skip the signing module. Signing uses
 ephemeral Ed25519 keys and needs no credentials.
 
-CI runs the installed bridge's standard-library unittest suite. Run the
-standalone check separately. The bridge wheel includes neither the standalone
-tools nor their test dependencies.
+CI runs the standalone suite and starter template check on Python 3.13
+with the installed bridge. The installed bridge's standard-library unittest
+job remains separate. The bridge wheel includes neither the standalone tools
+nor their test dependencies.
 
 The suite uses synthetic inputs, mock isolation and temporary local
 wheelhouses. It does not establish release approval.

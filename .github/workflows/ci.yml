@@ -53,3 +53,8 @@ jobs:
           /usr/bin/bwrap --unshare-all --new-session --cap-drop ALL --ro-bind /usr /usr --ro-bind /lib /lib --ro-bind /lib64 /lib64 /usr/bin/true
       - name: Test installed wheel
         run: '"$RUNNER_TEMP/test/bin/python" -I -m unittest discover -s tests -v'
+      - name: Test standalone fixtures with the installed bridge
+        if: matrix.python-version == '3.13'
+        run: |
+          python -I scripts/check_standalone.py
+          "$RUNNER_TEMP/test/bin/python" -I -m unittest discover -s tests -p test_template.py -k test_installed_starter_matches_sources -v
