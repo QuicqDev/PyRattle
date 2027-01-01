@@ -11,6 +11,21 @@ PYTHON = (sys.executable, "-I", "-S", "-c")
 
 
 class CaptureTests(unittest.TestCase):
+    def test_large_finite_timeout(self):
+        for limit in (None, 10):
+            with self.subTest(limit=limit):
+                result = run_bytes(
+                    *PYTHON, "print(1)", timeout=2_592_000, stdout_limit=limit
+                )
+                self.assertEqual(result.stdout, b"1\n")
+
+    def test_wait_slices_keep_the_original_deadline(self):
+        script = (
+            "import os,time; time.sleep(.05); os.close(1); os.close(2); time.sleep(.05)"
+        )
+        with patch("pyrattl._capture._MAX_WAIT", 0.01):
+            self.assertEqual(run(*PYTHON, script, timeout=5).returncode, 0)
+
     def test_invalid_limits_never_launch(self):
         with patch.object(subprocess, "Popen") as launch:
             for value, error in (

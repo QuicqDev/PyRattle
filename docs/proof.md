@@ -93,12 +93,28 @@ and invocation. A fresh log line may be absent. Account for trusted
 that chain in the default outputs. An output index alone can bind the
 assumptions file but cannot establish proof success.
 
+## Verification acceptance criteria
+
+Accept a proof only if `report.verdict == "verified"` and
+`report.scope` covers the property you need. Stop on `unknown`. Review
+`report.diagnostics` and resolve any gaps or conflicts before acceptance.
+For `conditional-mir`, inspect and justify every assumption. A verified
+chain alone cannot establish that those assumptions hold.
+Reject `failed`, `skipped` and `indeterminate`. Preserve the command, events
+and diagnostics. Even `report.freshness == "fresh"` applies only to the
+assumptions file.
+
+The [Action v1 source map and fixtures](action-record.md) describe what
+evidence a verifier needs. Require a trusted result for the same
+workspace, invocation, configured target, inputs and scope. Check all
+required validations, prechecked dependencies, cache origins and the
+publication chain against independent digests. Reject any gap or conflict.
+
 ## Interpret the verdict
 
 At [the pinned Rattle revision][rules], both
-proved and unproved binaries can be published successfully. PyRattle
-has no independently supported proof verdict to consume, so `verified` is
-reserved. Even an exit code of zero with `actual_mode="proved"` yields
+proved and unproved binaries can be published successfully. Without corroboration
+even an exit code of zero with `actual_mode="proved"` yields
 `indeterminate`. Preserve `report.command.stdout` and `report.command.stderr`
 for the original bytes. A `failed` verdict requires [Bazel exit 1][codes] and a
 complete event stream for the same build invocation with one failed
@@ -157,7 +173,7 @@ The `conditional-mir` scope describes the foreign contract heading and
 carries no guarantee about the native executable. Each foreign contract
 is an assumption. A false contract can invalidate memory safety. The
 backend, linker, libc and other native code remain trusted under the
-[upstream threat model][trust]. Other scope is `unknown`. Missing evidence
+[upstream threat model][trust]. Other sidecar evidence has scope `unknown`. Missing evidence
 and an empty list both leave the absence of assumptions unproven.
 
 [trust]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md#with-foreign-code
@@ -168,3 +184,40 @@ and an empty list both leave the absence of assumptions unproven.
 [publish]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/bazel/rules.bzl#L204-L214
 [hosted]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/compiler/cli/rattle/src/hosted.rt#L23-L44
 [checked]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/bazel/checked.bzl#L4-L8
+
+## Corroborate a positive result
+
+For a completed invocation, pass a reviewed `ProofCorroboration` record to
+`proof_report`. For a new build, pass `corroboration=lookup_chain` to
+`Project.check` or `verify` alongside provenance with `actual_mode="proved"`.
+The callback receives `(target, invocation)` after the build generates its ID.
+Return the authenticated record for that pair or `None` when unavailable.
+Never assign the new invocation to an old record.
+
+Both requested and actual modes must be `proved`. The review flag must be
+the boolean `True`. A missing or malformed event stream or conflicting output, digest,
+configuration or revision blocks verification even with a successful chain.
+For a cache hit, the execution index and cache log must independently agree
+on the hit and its original producer. A verified report gets the
+`proof.verified` hint. Conflicting evidence gets `proof.review`.
+The caller is responsible for authenticating records and review decisions.
+Testing uses synthetic evidence only. The record must identify the same workspace,
+invocation and target, include the complete planned producer graph, and use a
+complete independently authenticated execution index. Its installed mapping
+must map every reviewed publication output to the exact local file. Warm cache
+hits additionally require the original uncached execution and cache receipt.
+
+A missing review, producer, execution result, publication link, cache lineage,
+installed digest or scope leaves the report `indeterminate`. A successful
+command, matching assumptions sidecar or forged output text cannot substitute
+for those records. Only a complete chain produces `verified`. Read `report.corroboration_scope` for the reviewed guarantee.
+A bound conditional sidecar always gives `report.scope == "conditional-mir"`.
+A diagnostic flags any disagreement with the guarantee. If the chain publishes
+a sidecar but you omit `binary_outputs`, the report warns that the sidecar
+was not inspected and gives scope `unknown`. Supply the independent output
+record and inspect the assumptions before relying on the result. Empty,
+logic-only and unrecognized sidecars also give `unknown`, even when fresh.
+For IO harness targets, check the target’s `axioms` attribute because the
+list may appear in no record.
+If any planned action declares the executable’s sidecar and publication
+omits it, the chain is incomplete and the verdict stays `indeterminate`.

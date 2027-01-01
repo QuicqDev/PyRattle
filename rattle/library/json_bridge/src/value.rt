@@ -1,0 +1,95 @@
+#![dialect(Rust)]
+
+use crate::scalar::{self, parse_scalar, parse_string, Cursor, Scalar};
+use std::collections::BTreeMap;
+
+pub const MAX_DEPTH: u32 = 64;
+pub const MAX_ITEMS: usize = 1024;
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Value {
+    Scalar(Scalar),
+    Array(Vec<Value>),
+    Object(BTreeMap<String, Value>),
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum ParseError {
+    Scalar(scalar::ParseError),
+    DepthLimit,
+    ItemLimit,
+    ExpectedKey,
+    DuplicateKey,
+    ExpectedColon,
+    ExpectedSeparator,
+    ExpectedValue,
+}
+
+/// Depth counts open containers. A scalar at MAX_DEPTH is still legal.
+/// Charge each element or member once across the entire tree, excluding the root.
+/// Leave trailing whitespace and delimiters for the caller, as parse_scalar does.
+pub fn parse_value(cursor: &mut Cursor, depth: u32) -> Result<Value, ParseError> {
+    let mut remaining = MAX_ITEMS;
+    parse_with_budget(cursor, depth, &mut remaining)
+}
+
+fn parse_with_budget(
+    cursor: &mut Cursor,
+    depth: u32,
+    remaining: &mut usize,
+) -> Result<Value, ParseError> {
+    cursor.skip_whitespace();
+    if depth > MAX_DEPTH {
+        return Err(ParseError::DepthLimit);
+    }
+    let object = match cursor.peek() {
+        Some(b'[') => false,
+        Some(b'{') => true,
+        None | Some(b',' | b']' | b'}' | b':') => return Err(ParseError::ExpectedValue),
+        _ => return parse_scalar(cursor).map(Value::Scalar).map_err(ParseError::Scalar),
+    };
+    if depth == MAX_DEPTH {
+        return Err(ParseError::DepthLimit);
+    }
+
+    let (open, close) = if object { (b"{", b"}") } else { (b"[", b"]") };
+    cursor.consume(open);
+    cursor.skip_whitespace();
+    let mut array = Vec::new();
+    let mut members = BTreeMap::new();
+    // Only the first position can close without a preceding value.
+    if !cursor.consume(close) {
+        loop {
+            *remaining = remaining.checked_sub(1).ok_or(ParseError::ItemLimit)?;
+            if object {
+                cursor.skip_whitespace();
+                if cursor.peek() != Some(b'"') {
+                    return Err(ParseError::ExpectedKey);
+                }
+                let key = parse_string(cursor).map_err(ParseError::Scalar)?;
+                if members.contains_key(&key) {
+                    return Err(ParseError::DuplicateKey);
+                }
+                cursor.skip_whitespace();
+                if !cursor.consume(b":") {
+                    return Err(ParseError::ExpectedColon);
+                }
+                members.insert(key, parse_with_budget(cursor, depth + 1, remaining)?);
+            } else {
+                array.push(parse_with_budget(cursor, depth + 1, remaining)?);
+            }
+            cursor.skip_whitespace();
+            if cursor.consume(close) {
+                break;
+            }
+            if !cursor.consume(b",") {
+                return Err(ParseError::ExpectedSeparator);
+            }
+        }
+    }
+    match cursor.peek() {
+        None | Some(b' ' | b'\n' | b'\r' | b'\t' | b',' | b']' | b'}') => {}
+        _ => return Err(ParseError::ExpectedSeparator),
+    }
+    Ok(if object { Value::Object(members) } else { Value::Array(array) })
+}

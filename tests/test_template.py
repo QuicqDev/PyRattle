@@ -33,7 +33,9 @@ class TemplateTests(unittest.TestCase):
     def test_installed_starter_matches_sources(self) -> None:
         package = Path(pyrattl.__file__).resolve().parent
         if package == ROOT / "src" / "pyrattl":
-            self.skipTest("template packaging requires an installed wheel")
+            self.skipTest(
+                "Source checkout or editable install lacks wheel-only starter files"
+            )
         installed = package / "_template"
         names = {
             "README.md",

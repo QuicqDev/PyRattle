@@ -11,7 +11,7 @@ from pyrattl.verify import verify
 
 project = Project(Path("/work/demo"), bazel=Path("/opt/bin/bazel"))
 report = verify(project, "//example:app")
-print(report.verdict)
+print(report.verdict, report.scope, report.diagnostics)
 print(report.command.stderr.decode("utf-8", errors="replace"))
 ```
 
@@ -26,12 +26,17 @@ standalone Rattle command. The pinned Rattle
 and [build rules](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/bazel/rules.bzl#L330)
 enable proof checks by default. Target settings can change what gets checked.
 
-A successful build, including a cache hit, leaves the verdict
-`indeterminate` without sufficient evidence. The current report supports no
-evidence format that establishes `verified`. A `failed` verdict requires a
+Without corroboration a successful proved-mode build, including a cache hit, stays
+`indeterminate`. A consistent success with a known unproved mode, or
+an explicit unproved request with unknown mode, gives `skipped`.
+A `failed` verdict requires a
 [confirmed target build failure](proof.md#interpret-the-verdict).
 Interrupted builds and incomplete failure reports stay `indeterminate`.
 Inspect `report.command` for raw diagnostics.
-`skipped` indicates omitted checks. Only accept `verified` when proof is
-required. The upstream revision linked here documents the expected rules.
-This call does not establish the workspace revision or tool versions.
+
+When proof is required, reject all three outcomes. Only a reviewed chain for the
+generated invocation can produce `verified`. Even then, require a known
+`report.scope` that covers your claim and review `report.diagnostics` and
+all assumptions. See the [verification criteria](proof.md#verification-acceptance-criteria).
+The linked upstream revision documents the expected rules. This call
+does not establish the workspace revision or tool versions.
